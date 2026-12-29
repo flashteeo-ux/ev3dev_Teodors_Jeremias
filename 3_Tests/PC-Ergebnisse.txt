@@ -1,0 +1,93 @@
+test_a4_delays_and_printer_margins (__main__.EV3Tests.test_a4_delays_and_printer_margins) ... ok
+test_a4_missing_red (__main__.EV3Tests.test_a4_missing_red) ... ok
+test_a4_permutations (__main__.EV3Tests.test_a4_permutations) ... ok
+test_abort_inside_preview_music (__main__.EV3Tests.test_abort_inside_preview_music) ... ok
+test_abort_preflight (__main__.EV3Tests.test_abort_preflight) ... ok
+test_abort_while_braking (__main__.EV3Tests.test_abort_while_braking) ... ok
+test_all_duplicates (__main__.EV3Tests.test_all_duplicates) ... ok
+test_all_four_sheet_sequences (__main__.EV3Tests.test_all_four_sheet_sequences) ... ok
+test_angle_after_coasting (__main__.EV3Tests.test_angle_after_coasting) ... ok
+test_bad_confirmation (__main__.EV3Tests.test_bad_confirmation) ... ok
+test_bad_heading_during_turn (__main__.EV3Tests.test_bad_heading_during_turn) ... ok
+test_bad_rgb_in_motion (__main__.EV3Tests.test_bad_rgb_in_motion) ... ok
+test_blocked_wheel (__main__.EV3Tests.test_blocked_wheel) ... ok
+test_blue_turn_between_signs (__main__.EV3Tests.test_blue_turn_between_signs) ... ok
+test_center_held_when_leaving_preflight (__main__.EV3Tests.test_center_held_when_leaving_preflight) ... ok
+test_color_boundaries (__main__.EV3Tests.test_color_boundaries) ... ok
+test_compare_with_original (__main__.EV3Tests.test_compare_with_original) ... ok
+test_decimal_rgb_values (__main__.EV3Tests.test_decimal_rgb_values) ... ok
+test_diagnostics_after_limit (__main__.EV3Tests.test_diagnostics_after_limit) ... ok
+test_dismiss_diagnostics (__main__.EV3Tests.test_dismiss_diagnostics) ... ok
+test_display_missing_colors (__main__.EV3Tests.test_display_missing_colors) ... ok
+test_drivebase_jumps_to_target (__main__.EV3Tests.test_drivebase_jumps_to_target) ... ok
+test_encoders_settle_before_first_note (__main__.EV3Tests.test_encoders_settle_before_first_note) ... ok
+test_finale_follows_route (__main__.EV3Tests.test_finale_follows_route) ... ok
+test_four_adjacent_fields (__main__.EV3Tests.test_four_adjacent_fields) ... ok
+test_frozen_drivebase_angle (__main__.EV3Tests.test_frozen_drivebase_angle) ... ok
+test_full_a4_sheets (__main__.EV3Tests.test_full_a4_sheets) ... ok
+test_gap_boundary_after_braking (__main__.EV3Tests.test_gap_boundary_after_braking) ... ok
+test_green_restores_normal_speed (__main__.EV3Tests.test_green_restores_normal_speed) ... ok
+test_incomplete_finale (__main__.EV3Tests.test_incomplete_finale) ... ok
+test_invalid_encoder_at_start (__main__.EV3Tests.test_invalid_encoder_at_start) ... ok
+test_invalid_heading_after_stop (__main__.EV3Tests.test_invalid_heading_after_stop) ... ok
+test_invalid_percentages (__main__.EV3Tests.test_invalid_percentages) ... ok
+test_meter (__main__.EV3Tests.test_meter) ... ok
+test_missing_field (__main__.EV3Tests.test_missing_field) ... ok
+test_mixed_edges_and_braking (__main__.EV3Tests.test_mixed_edges_and_braking) ... ok
+test_motor_angle_display_is_relative (__main__.EV3Tests.test_motor_angle_display_is_relative) ... ok
+test_no_drive_on_cancel_at_start (__main__.EV3Tests.test_no_drive_on_cancel_at_start) ... ok
+test_no_false_signal_on_neutral_ground (__main__.EV3Tests.test_no_false_signal_on_neutral_ground) ... ok
+test_no_false_turn_without_red (__main__.EV3Tests.test_no_false_turn_without_red) ... ok
+test_one_bad_sample_during_confirmation (__main__.EV3Tests.test_one_bad_sample_during_confirmation) ... ok
+test_one_brake_fails (__main__.EV3Tests.test_one_brake_fails) ... ok
+test_one_false_red_reading (__main__.EV3Tests.test_one_false_red_reading) ... ok
+test_order_and_io_delays (__main__.EV3Tests.test_order_and_io_delays) ... ok
+test_plan_does_not_override_measurements (__main__.EV3Tests.test_plan_does_not_override_measurements) ... ok
+test_preflight_mixed_samples (__main__.EV3Tests.test_preflight_mixed_samples) ... ok
+test_preflight_on_all_sheets_and_floor (__main__.EV3Tests.test_preflight_on_all_sheets_and_floor) ... ok
+test_preflight_rounding_near_boundary (__main__.EV3Tests.test_preflight_rounding_near_boundary) ... ok
+test_preview_cannot_replace_missing_red (__main__.EV3Tests.test_preview_cannot_replace_missing_red) ... ok
+test_real_encoder_change_during_braking (__main__.EV3Tests.test_real_encoder_change_during_braking) ... ok
+test_red_first_and_repeated_green (__main__.EV3Tests.test_red_first_and_repeated_green) ... ok
+test_red_has_priority (__main__.EV3Tests.test_red_has_priority) ... ok
+test_rehearsal_cancel_does_not_start_robot (__main__.EV3Tests.test_rehearsal_cancel_does_not_start_robot) ... ok
+test_rehearsal_missing_color (__main__.EV3Tests.test_rehearsal_missing_color) ... ok
+test_rehearsal_rejects_unstable_duplicate_early_red_and_floor (__main__.EV3Tests.test_rehearsal_rejects_unstable_duplicate_early_red_and_floor) ... ok
+test_rehearsal_then_drive (__main__.EV3Tests.test_rehearsal_then_drive) ... ok
+test_repeat_preflight_then_start (__main__.EV3Tests.test_repeat_preflight_then_start) ... ok
+test_restart_same_sign_after_gap (__main__.EV3Tests.test_restart_same_sign_after_gap) ... ok
+test_reversal_after_good_start (__main__.EV3Tests.test_reversal_after_good_start) ... ok
+test_sensor_delay_hits_deadline (__main__.EV3Tests.test_sensor_delay_hits_deadline) ... ok
+test_sensor_disconnected_in_motion (__main__.EV3Tests.test_sensor_disconnected_in_motion) ... ok
+test_short_button_presses (__main__.EV3Tests.test_short_button_presses) ... ok
+test_slow_turn_still_times_out (__main__.EV3Tests.test_slow_turn_still_times_out) ... ok
+test_speaker_exception (__main__.EV3Tests.test_speaker_exception) ... ok
+test_stop_while_screen_is_updating (__main__.EV3Tests.test_stop_while_screen_is_updating) ... ok
+test_timeout_in_search (__main__.EV3Tests.test_timeout_in_search) ... ok
+test_timeout_while_screen_is_updating (__main__.EV3Tests.test_timeout_while_screen_is_updating) ... ok
+test_turn_relative_to_initial_angle (__main__.EV3Tests.test_turn_relative_to_initial_angle) ... ok
+test_turn_stalled (__main__.EV3Tests.test_turn_stalled) ... ok
+test_two_spurious_red_samples (__main__.EV3Tests.test_two_spurious_red_samples) ... ok
+test_unequal_wheel_travel_during_search (__main__.EV3Tests.test_unequal_wheel_travel_during_search) ... ok
+test_unequal_wheel_travel_during_turn (__main__.EV3Tests.test_unequal_wheel_travel_during_turn) ... ok
+test_version_on_start_screen (__main__.EV3Tests.test_version_on_start_screen) ... ok
+test_wheel_does_not_stop (__main__.EV3Tests.test_wheel_does_not_stop) ... ok
+test_wrong_drive_direction (__main__.EV3Tests.test_wrong_drive_direction) ... ok
+test_wrong_turn_direction (__main__.EV3Tests.test_wrong_turn_direction) ... ok
+test_zero_speed_with_changing_angle (__main__.EV3Tests.test_zero_speed_with_changing_angle) ... ok
+
+----------------------------------------------------------------------
+Ran 77 tests in 18.377s
+
+OK
+A4 mit Verzoegerungen 210 mm | Rand 0 mm | Kurszeit ca. 13954 ms
+A4 mit Verzoegerungen 210 mm | Rand 5 mm | Kurszeit ca. 13988 ms
+A4 mit Verzoegerungen 210 mm | Rand 10 mm | Kurszeit ca. 14005 ms
+A4 mit Verzoegerungen 297 mm | Rand 0 mm | Kurszeit ca. 15909 ms
+A4 mit Verzoegerungen 297 mm | Rand 5 mm | Kurszeit ca. 15943 ms
+A4 mit Verzoegerungen 297 mm | Rand 10 mm | Kurszeit ca. 15977 ms
+Altversion_nur_zum_Vergleich.txt ['GRUEN', 'BLAU'] Grad 0.0 Weg ab Rot auf weiter Strecke (mm) 93.05
+main.py ['GRUEN', 'GELB', 'BLAU', 'ROT'] Grad 360.07 Weg ab Rot auf weiter Strecke (mm) 0.0
+A4 210 mm | Rotkante 650 mm | Kurszeit 12315 ms | Stoppbefehl bei 650.0 mm
+A4 297 mm | Rotkante 911 mm | Kurszeit 14275 ms | Stoppbefehl bei 912.0 mm
+324 Modellfahrten mit Mischfarben und Ausrollen | ab Rotkante (mm) -0.17 bis 16.04 | hoechste Kurszeit (ms) 16012

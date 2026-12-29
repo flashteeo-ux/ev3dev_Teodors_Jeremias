@@ -1,0 +1,273 @@
+#!/usr/bin/env pybricks-micropython
+# Team: Teodors Babins, Jeremias Bienz
+# Project: Farberkennung mit Melodien und 360-Grad-Drehung
+# Ports: Motoren B/C, Farbsensor S3
+# Start: Mitte-Taste druecken; Unten-Taste stoppt das Programm
+# AI use: Copilot fuer Analyse, Umsetzung und Fehlerpruefung
+
+from pybricks.hubs import EV3Brick
+from pybricks.ev3devices import Motor, ColorSensor
+from pybricks.parameters import Port, Button, Color
+from pybricks.robotics import DriveBase
+from pybricks.tools import StopWatch, wait
+
+
+ev3 = EV3Brick()
+
+WHEEL_DIAMETER = 56
+AXLE_TRACK = 114
+SEARCH_SPEED = -50
+TARGET_TURN_ANGLE = 360
+SEARCH_TIMEOUT = 10000
+TURN_TIMEOUT = 12000
+MIN_RGB_SUM = 20
+MIN_COLOR_VALUE = 30
+RED_DOMINANCE = 1.25
+BLUE_DOMINANCE = 1.20
+YELLOW_BLUE_LIMIT = 0.55
+GREEN_DOMINANCE = 1.15
+
+
+def display(title, text, color):
+    ev3.light.on(color)
+    ev3.screen.clear()
+    ev3.screen.print(title)
+    ev3.screen.print(text)
+
+
+def abort_requested():
+    return Button.DOWN in ev3.buttons.pressed()
+
+
+def detect_color_by_rgb(rgb_values):
+    red, green, blue = rgb_values
+    color_sum = red + green + blue
+
+    if color_sum < MIN_RGB_SUM:
+        return None
+    if red >= MIN_COLOR_VALUE and red > green * RED_DOMINANCE:
+        if red > blue * RED_DOMINANCE:
+            return Color.RED
+    if (
+        red >= MIN_COLOR_VALUE
+        and green >= 25
+        and blue < red * YELLOW_BLUE_LIMIT
+    ):
+        return Color.YELLOW
+    if (
+        green >= MIN_COLOR_VALUE
+        and green > red * GREEN_DOMINANCE
+        and green > blue * GREEN_DOMINANCE
+    ):
+        return Color.GREEN
+    if (
+        blue >= MIN_COLOR_VALUE
+        and blue > red * BLUE_DOMINANCE
+        and blue > green * 1.10
+    ):
+        return Color.BLUE
+    return None
+
+
+def color_name(color):
+    if color == Color.RED:
+        return "ROT"
+    if color == Color.YELLOW:
+        return "GELB"
+    if color == Color.GREEN:
+        return "GRUEN"
+    if color == Color.BLUE:
+        return "BLAU"
+    return "UNBEKANNT"
+
+
+def play_color_melody(color):
+    if color == Color.RED:
+        ev3.speaker.play_notes(["C5/8", "E5/8", "G5/4"], tempo=180)
+    elif color == Color.YELLOW:
+        ev3.speaker.play_notes(["C5/8", "D5/8", "E5/4"], tempo=180)
+    elif color == Color.GREEN:
+        ev3.speaker.play_notes(["C5/8", "E5/8", "G5/8", "C6/4"], tempo=190)
+    elif color == Color.BLUE:
+        ev3.speaker.play_notes(["G4/8", "E4/8", "C4/4"], tempo=180)
+
+
+def celebrate_color(color, color_count):
+    display(
+        "FARBE " + str(color_count) + "/4",
+        color_name(color),
+        color,
+    )
+    play_color_melody(color)
+
+    for _ in range(2):
+        ev3.light.off()
+        wait(120)
+        ev3.light.on(color)
+        wait(120)
+
+
+def show_live_status(
+    robot,
+    left_motor,
+    rgb_values,
+    detected_color,
+    color_count,
+):
+    ev3.screen.clear()
+    ev3.screen.print("Winkel: " + str(round(robot.angle())))
+    ev3.screen.print("Motor B: " + str(round(left_motor.angle())))
+    ev3.screen.print("Farbe: " + color_name(detected_color))
+    ev3.screen.print("Farben: " + str(color_count) + "/4")
+    ev3.screen.print("RGB: " + str(tuple(round(value) for value in rgb_values)))
+
+
+def brake(robot, left_motor, right_motor):
+    try:
+        robot.stop()
+    finally:
+        try:
+            left_motor.brake()
+        finally:
+            right_motor.brake()
+
+
+def wait_for_start():
+    display("BEREIT", "Mitte: Start", Color.ORANGE)
+    ev3.screen.print("Unten: Abbruch")
+
+    while True:
+        buttons = ev3.buttons.pressed()
+        if Button.DOWN in buttons:
+            return False
+        if Button.CENTER in buttons:
+            return True
+        wait(20)
+
+
+def start_countdown():
+    for count in range(3, 0, -1):
+        if abort_requested():
+            return False
+        display("START", str(count), Color.ORANGE)
+        wait(800)
+    return not abort_requested()
+
+
+def search_and_turn(robot, left_motor, right_motor, color_sensor):
+    display("RUECKWAERTS", "Suche Rot ...", Color.GREEN)
+    stopwatch = StopWatch()
+    last_color = None
+    robot_started = False
+    found_colors = []
+
+    try:
+        while True:
+            rgb_values = color_sensor.rgb()
+            detected_color = detect_color_by_rgb(rgb_values)
+            show_live_status(
+                robot,
+                left_motor,
+                rgb_values,
+                detected_color,
+                len(found_colors),
+            )
+
+            if detected_color != last_color:
+                if detected_color is not None and detected_color not in found_colors:
+                    found_colors.append(detected_color)
+                    celebrate_color(detected_color, len(found_colors))
+
+                    if len(found_colors) == 4:
+                        display("ALLE 4!", "Farben-Meister", Color.GREEN)
+                        ev3.speaker.play_notes(
+                            ["C5/8", "E5/8", "G5/8", "C6/4"],
+                            tempo=210,
+                        )
+                last_color = detected_color
+
+            if detected_color == Color.RED:
+                break
+            if not robot_started:
+                robot.drive(SEARCH_SPEED, 0)
+                robot_started = True
+            if abort_requested():
+                return "Abgebrochen"
+            if stopwatch.time() >= SEARCH_TIMEOUT:
+                return "Kein Rot erkannt"
+            wait(20)
+
+        brake(robot, left_motor, right_motor)
+        display("ROT ERKANNT", "Drehe 360 Grad", Color.ORANGE)
+
+        start_angle = robot.angle()
+        stopwatch.reset()
+
+        while True:
+            if abort_requested():
+                return "Abgebrochen"
+
+            turned_angle = robot.angle() - start_angle
+            remaining_angle = TARGET_TURN_ANGLE - turned_angle
+
+            if remaining_angle <= 0:
+                return "Drehung fertig"
+            if stopwatch.time() >= TURN_TIMEOUT:
+                return "Drehung: Zeitlimit"
+
+            turn_speed = max(18, min(75, remaining_angle * 2))
+            robot.drive(0, turn_speed)
+            wait(20)
+    finally:
+        brake(robot, left_motor, right_motor)
+
+
+def main():
+    step = "Motor B"
+
+    try:
+        left_motor = Motor(Port.B)
+        step = "Motor C"
+        right_motor = Motor(Port.C)
+        step = "Farbsensor S3"
+        color_sensor = ColorSensor(Port.S3)
+        step = "Fahrbasis"
+        robot = DriveBase(
+            left_motor,
+            right_motor,
+            WHEEL_DIAMETER,
+            AXLE_TRACK,
+        )
+
+        if not wait_for_start():
+            message = "Abgebrochen"
+        elif not start_countdown():
+            message = "Abgebrochen"
+        else:
+            step = "Fahrt"
+            ev3.speaker.beep(550, 100)
+            message = search_and_turn(
+                robot,
+                left_motor,
+                right_motor,
+                color_sensor,
+            )
+
+        if message == "Drehung fertig":
+            display("FERTIG!", "Eine volle Drehung", Color.GREEN)
+            ev3.speaker.play_notes(
+                ["C5/8", "E5/8", "G5/4"],
+                tempo=150,
+            )
+        else:
+            display("STOPP", message, Color.RED)
+            ev3.speaker.beep(220, 180)
+    except Exception as error:
+        display("FEHLER", step, Color.RED)
+        print(step, ":", repr(error))
+        ev3.speaker.beep(220, 180)
+
+    wait(3000)
+
+
+main()

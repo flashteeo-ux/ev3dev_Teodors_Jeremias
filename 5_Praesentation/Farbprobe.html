@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de-CH"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farbprobe · EV3</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#112d42;background:#f6f8f9;font:17px/1.5 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:32px 5% 60px}header,nav,.line{display:flex;gap:14px;flex-wrap:wrap;align-items:center}header{justify-content:space-between;color:#006c68;font-weight:750;font-size:14px;letter-spacing:.08em;border-bottom:1px solid #bacbd3;padding-bottom:14px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:34px 0 10px;letter-spacing:-.035em}h2{font-size:23px;margin:30px 0 4px}p{margin:8px 0 16px}small,footer{color:#456379;font-size:14px}button,select{font:inherit;font-weight:640;color:inherit;cursor:pointer;border:1px solid #9eafbd;background:white;border-radius:7px;padding:10px 16px;min-height:44px}button:hover{background:#e0eeee}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #006bce;outline-offset:4px}.primary{background:#006864;border-color:#006864;color:white}.primary:hover{background:#005451}#track{display:grid;grid-template-columns:repeat(4,1fr);margin:6px 0 18px}label{min-width:0}label span{display:block;color:#456379;font-weight:650;font-size:14px;margin-bottom:5px}label b{display:block;aspect-ratio:1/1.24;font:700 clamp(22px,5vw,40px) system-ui;display:grid;place-items:center}select{margin-top:9px;width:96%;padding:7px;font-size:16px}#answer{margin-top:20px;border-left:5px solid #17887c;padding:14px 19px;background:white}#answer p{margin:6px 0}#answer strong{font-size:22px}#answer button{margin-top:14px}details{border-bottom:1px solid #cad5da;padding:13px 0}summary{font-weight:650;cursor:pointer}code{font-size:.92em}footer{margin-top:35px}button[hidden]{display:none}label b.active{box-shadow:inset 0 0 0 6px white,inset 0 0 0 10px #122e42} @media(max-width:540px){main{padding:20px 4%}nav{gap:8px}select{font-size:14px;padding:3px}button{font-size:15px;padding:9px}label b{font-size:20px}label span{font-size:12px}}
+#lab{border-top:2px solid #abc1cb;margin-top:34px}
+#lab input{padding:11px;border:1px solid #8ba3af;border-radius:6px;width:100%;font:inherit;background:white;color:#142f47}
+#lab input:focus-visible{outline:3px solid #006bce;outline-offset:2px}
+#lab .values{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+#lab .two{grid-template-columns:repeat(2,1fr)}
+#lab output{display:block;font-size:16px;font-weight:650;color:#006864;margin:10px 0 16px}
+#lab output.warn{color:#9c3e00}#lab h3{font-size:19px;margin:22px 0 6px}
+a{color:#006864}header a{letter-spacing:0}
+@media(max-width:540px){#lab .values{grid-template-columns:1fr;gap:0}#lab .two{gap:10px}#lab label span{font-size:15px}}
+#plantext{color:#285563;font-size:16px;margin-top:14px}#audioproblem{color:#9c3e00}#match{display:block;font-size:19px}nav{gap:9px}nav button{padding:10px 12px;font-size:16px}
+</style>
+<main>
+<header id="top"><span>EV3 &nbsp; / &nbsp; FARBPARTITUR</span><span>PC-MODELL &nbsp; 5.0</span><a href="#lab">Eigene Messwerte auswerten ↓</a></header>
+<h1>Wie endet die Fahrt?</h1>
+<p>Wählt für jedes Blatt eine Farbe. Welche Farben meldet der EV3, wann dreht er sich und welche Melodie hört ihr am Schluss?</p>
+<small>Rückwärtsfahrt von links nach rechts · S3 startet 2 cm vor Blatt 1</small>
+<div id="track"></div>
+<nav><button id="show" class="primary">Ergebnis zeigen</button><button id="save">Probe merken</button><button id="swap">Grün ↔ Blau</button><button id="mix">Neue Aufgabe</button><button id="reset">Startfolge</button></nav>
+<p aria-live="polite" id="plantext"></p>
+<p role="alert" id="audioproblem"></p>
+<section aria-live="polite" id="answer" hidden>
+<strong id="seen"></strong><p id="end"></p><p id="melody"></p><b id="match"></b>
+<button id="play">Finale anhören</button>
+</section>
+<h2>Zehn Fragen für die Prüfung</h2>
+<p>Erklärt euch die Antwort gegenseitig und öffnet dann die Frage zum Vergleichen.</p>
+<details><summary>Weshalb ist der Weg bis Rot nur 65 cm lang?</summary><p>Im Querformat liegen je 21 cm in Fahrtrichtung. Bis zur ersten roten Kante sind es 2 cm Anlauf und drei Blattbreiten. Alle vier Blätter zusammen sind 84 cm lang. Grün gibt 16 cm/s frei. Ab Gelb gelten 10 cm/s. Blau löst eine volle Rechtsdrehung und danach wieder 16 cm/s aus.</p></details>
+<details><summary>Was verhindert, dass der EV3 beim Spielen weiterfährt?</summary><p><code>brake</code> beendet den Fahrbefehl und bremst beide Motoren. <code>wait_for_standstill</code> verlangt zweimal hintereinander 0°/s an beiden Rädern und unveränderte Radwinkel. Erst dann prüft <code>confirm_color</code> die Farbe erneut. Bei fehlendem Stillstand bricht das Programm nach 500 ms ab.</p></details>
+<details><summary>Wie erkennt der EV3 zwei falsche Rotwerte?</summary><p>Beim ersten Treffer bremst er. Von bis zu drei Messungen im Stand müssen zwei direkt nacheinander Rot ergeben. Auf neutralem Boden reicht ein weiterer einzelner roter Wert deshalb nicht. Bei einer dauerhaft falsch erkannten Farbe hilft nur die Prüfung der Ausdrucke am Sensor.</p></details>
+<details><summary>Wieso zählt (40, 46, 8) als Gelb und (40, 47, 8) als Grün?</summary><p>Die Grünregel verlangt mehr als 115 % des stärkeren anderen Kanals. 115 % von 40 sind 46. Erst 47 überschreitet diese Grenze. Bei 46 greift hier die Gelbregel, denn Rot und Grün liegen nahe beieinander und Blau ist schwach.</p></details>
+<details><summary>Wie wird aus den Radbewegungen eine volle Drehung?</summary><p>Die Räder laufen gegeneinander. Bei 114 mm Spurweite fährt jedes Rad für eine Runde etwa 358 mm. Mit 56 mm Durchmesser sind das rund 2,04 Radumdrehungen. <code>turn_once</code> vergleicht die Winkeländerung mit 360°. Schlupf kann die echte Drehung verändern.</p></details>
+<details><summary>Was passiert beim Abbruch mitten in einem Ton?</summary><p>Der Lautsprecher startet den Ton ohne blockierende Wartezeit. <code>Phase.pause</code> prüft in Abschnitten von höchstens 10 ms die untere Taste und das Zeitlimit. Die <code>finally</code>-Blöcke beenden den Ton und sichern während der Fahrt beide Motoren ab. Gerätezugriffe können die Reaktion verzögern.</p></details>
+<details><summary>Wieso reicht es nicht, dass beide Motoren laufen?</summary><p>Eine Seite kann langsamer sein. Das Fahrzeug fährt dann einen Bogen. Das Programm vergleicht die beiden Radwege. Weichen sie im selben Abschnitt um mehr als 32° am Rad voneinander ab, bricht es ab. Das entspricht bei 56 mm Raddurchmesser rund 16 mm.</p></details>
+<details><summary>Warum steht bei 374° kein «STOPP ROT» auf dem Display?</summary><p>Nach dem Bremsen liegt die geschätzte Drehung 14° über dem Ziel. Die eingestellte Toleranz beträgt 10°. Das Programm meldet einen Stopp und überspringt die Schlussmelodie. Am Boden prüfen wir die Endrichtung zusätzlich, weil die Räder rutschen können.</p></details>
+<details><summary>Warum kann eine gespeicherte Probe kein fehlendes Rot ersetzen?</summary><p>Die Liste <code>planned</code> enthält die Probe. Die Suche startet mit einer leeren Liste <code>colors</code>. Nur ein im Stand bestätigtes Rot beendet die Suche erfolgreich. Erst bei Rot vergleicht <code>play_finale</code> die beiden Listen.</p></details>
+<details><summary>Was geschieht, wenn die Fahrbasis dauerhaft 0° meldet?</summary><p>Das Programm berechnet aus den beiden Motorwinkeln zusätzlich den Drehwinkel. Unterscheiden sich die Ergebnisse um mehr als 12°, bremst es mit «Winkel pruefen». Das Ziel bleibt 360° mit einer eigenen Toleranz von 10°. Beide Berechnungen verwenden dieselben Räder. Den tatsächlichen Winkel am Boden müsst ihr prüfen.</p></details>
+<section id="lab">
+<h2>Eigene Messwerte auswerten</h2>
+<p>Diese Rechenhilfe gehört zu Seite 6 der Prozessdokumentation. Sie speichert und überträgt keine Daten. Tragt eure Ergebnisse vor dem Schliessen ins Messblatt ein.</p>
+<h3>Drehwinkel am Boden</h3>
+<p>Die gesamte Drehung anhand des Videos und der Markierung ablesen. Nach einer vollen Runde und weiteren 5° tragt ihr 365 ein. Die Anzeige auf dem EV3 ist eine Schätzung.</p>
+<div class="values">
+<label><span>Lauf 1 in Grad</span><input id="angle1" inputmode="decimal" autocomplete="off"><output id="result1" for="angle1"></output></label>
+<label><span>Lauf 2 in Grad</span><input id="angle2" inputmode="decimal" autocomplete="off"><output id="result2" for="angle2"></output></label>
+<label><span>Lauf 3 in Grad</span><input id="angle3" inputmode="decimal" autocomplete="off"><output id="result3" for="angle3"></output></label>
+</div>
+<small>Zielwert 360°. Ein Minus bedeutet zu wenig, ein Plus zu viel. Die vorgeschlagene Toleranz beträgt ±10°.</small>
+<output id="stats" for="angle1 angle2 angle3"></output>
+<h3>Vom Tastendruck bis zum Stillstand</h3>
+<p>Die Bildnummer beim Drücken der Taste von der Bildnummer bei Stillstand abziehen. Verwendet die Bildrate der Aufnahme, auch wenn ihr das Video langsamer abspielt.</p>
+<div class="values two">
+<label><span>Differenz der Bildnummern</span><input id="frames" inputmode="numeric" autocomplete="off"></label>
+<label><span>Aufnahme in Bildern pro Sekunde</span><input id="fps" inputmode="decimal" autocomplete="off"></label>
+</div>
+<output id="delay" for="frames fps"></output>
+<a href="#top">Zurück zur Farbprobe ↑</a>
+</section>
+<footer>Alle 256 Folgen wurden mit main.py in der PC-Simulation berechnet. Die Zeiten gelten für randlose A4-Blätter im Querformat ohne Bremsweg. Die Tonwiedergabe verwendet die Frequenzen und Dauern des Finales. Für Bremsweg, Farbwerte und Drehwinkel braucht ihr den echten EV3.</footer>
+</main>
+<script>
+const runs={"0000":[[0],7035,0,[],"Weglimit ohne Rot"],"0001":[[0,1],8935,0,[],"Weglimit ohne Rot"],"0002":[[0,2],12965,360,[],"Weglimit ohne Rot"],"0003":[[0,3],4945,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0010":[[0,1],8690,0,[],"Weglimit ohne Rot"],"0011":[[0,1],9725,0,[],"Weglimit ohne Rot"],"0012":[[0,1,2],14155,360,[],"Weglimit ohne Rot"],"0013":[[0,1,3],6135,0,[[1047,150],[659,150],[784,300]],"Fehlt: BL"],"0020":[[0,2],13430,360,[],"Weglimit ohne Rot"],"0021":[[0,2,1],14865,360,[],"Weglimit ohne Rot"],"0022":[[0,2],12965,360,[],"Weglimit ohne Rot"],"0023":[[0,2,3],10875,360,[[1047,150],[262,150],[784,300]],"Fehlt: GE"],"0030":[[0,3],3625,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0031":[[0,3],3625,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0032":[[0,3],3625,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0033":[[0,3],3625,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0100":[[0,1],8690,0,[],"Weglimit ohne Rot"],"0101":[[0,1],10600,0,[],"Weglimit ohne Rot"],"0102":[[0,1,2],14620,360,[],"Weglimit ohne Rot"],"0103":[[0,1,3],6600,0,[[1047,150],[659,150],[784,300]],"Fehlt: BL"],"0110":[[0,1],9480,0,[],"Weglimit ohne Rot"],"0111":[[0,1],10515,0,[],"Weglimit ohne Rot"],"0112":[[0,1,2],14945,360,[],"Weglimit ohne Rot"],"0113":[[0,1,3],6925,0,[[1047,150],[659,150],[784,300]],"Fehlt: BL"],"0120":[[0,1,2],14620,360,[],"Weglimit ohne Rot"],"0121":[[0,1,2],16065,360,[],"Weglimit ohne Rot"],"0122":[[0,1,2],14155,360,[],"Weglimit ohne Rot"],"0123":[[0,1,2,3],12315,360,[[1047,150],[659,150],[262,150],[784,300]],"Blau ca. 360"],"0130":[[0,1,3],4825,0,[[1047,150],[659,150],[784,300]],"Fehlt: BL"],"0131":[[0,1,3],4825,0,[[1047,150],[659,150],[784,300]],"Fehlt: BL"],"0132":[[0,1,3],4825,0,[[1047,150],[659,150],[784,300]],"Fehlt: BL"],"0133":[[0,1,3],4825,0,[[1047,150],[659,150],[784,300]],"Fehlt: BL"],"0200":[[0,2],13430,360,[],"Weglimit ohne Rot"],"0201":[[0,2,1],15330,360,[],"Weglimit ohne Rot"],"0202":[[0,2],19360,720,[],"Weglimit ohne Rot"],"0203":[[0,2,3],11340,360,[[1047,150],[262,150],[784,300]],"Fehlt: GE"],"0210":[[0,2,1],14620,360,[],"Weglimit ohne Rot"],"0211":[[0,2,1],15655,360,[],"Weglimit ohne Rot"],"0212":[[0,2,1],20000,720,[],"Kurs: Zeitlimit"],"0213":[[0,2,1,3],12315,360,[[1047,150],[262,150],[659,150],[784,300]],"Blau ca. 360"],"0220":[[0,2],13430,360,[],"Weglimit ohne Rot"],"0221":[[0,2,1],14865,360,[],"Weglimit ohne Rot"],"0222":[[0,2],12965,360,[],"Weglimit ohne Rot"],"0223":[[0,2,3],10875,360,[[1047,150],[262,150],[784,300]],"Fehlt: GE"],"0230":[[0,2,3],9555,360,[[1047,150],[262,150],[784,300]],"Fehlt: GE"],"0231":[[0,2,3],9555,360,[[1047,150],[262,150],[784,300]],"Fehlt: GE"],"0232":[[0,2,3],9555,360,[[1047,150],[262,150],[784,300]],"Fehlt: GE"],"0233":[[0,2,3],9555,360,[[1047,150],[262,150],[784,300]],"Fehlt: GE"],"0300":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0301":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0302":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0303":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0310":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0311":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0312":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0313":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0320":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0321":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0322":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0323":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0330":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0331":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0332":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"0333":[[0,3],2315,0,[[1047,150],[784,300]],"Fehlt: GE BL"],"1000":[[1,0],8225,0,[],"Weglimit ohne Rot"],"1001":[[1,0],10135,0,[],"Weglimit ohne Rot"],"1002":[[1,0,2],14155,360,[],"Weglimit ohne Rot"],"1003":[[1,0,3],6135,0,[[659,150],[1047,150],[784,300]],"Fehlt: BL"],"1010":[[1,0],9890,0,[],"Weglimit ohne Rot"],"1011":[[1,0],10925,0,[],"Weglimit ohne Rot"],"1012":[[1,0,2],15355,360,[],"Weglimit ohne Rot"],"1013":[[1,0,3],7335,0,[[659,150],[1047,150],[784,300]],"Fehlt: BL"],"1020":[[1,0,2],14620,360,[],"Weglimit ohne Rot"],"1021":[[1,0,2],16065,360,[],"Weglimit ohne Rot"],"1022":[[1,0,2],14155,360,[],"Weglimit ohne Rot"],"1023":[[1,0,2,3],12315,360,[[659,150],[1047,150],[262,150],[784,300]],"Blau ca. 360"],"1030":[[1,0,3],4825,0,[[659,150],[1047,150],[784,300]],"Fehlt: BL"],"1031":[[1,0,3],4825,0,[[659,150],[1047,150],[784,300]],"Fehlt: BL"],"1032":[[1,0,3],4825,0,[[659,150],[1047,150],[784,300]],"Fehlt: BL"],"1033":[[1,0,3],4825,0,[[659,150],[1047,150],[784,300]],"Fehlt: BL"],"1100":[[1,0],9015,0,[],"Weglimit ohne Rot"],"1101":[[1,0],10925,0,[],"Weglimit ohne Rot"],"1102":[[1,0,2],14945,360,[],"Weglimit ohne Rot"],"1103":[[1,0,3],6925,0,[[659,150],[1047,150],[784,300]],"Fehlt: BL"],"1110":[[1,0],9805,0,[],"Weglimit ohne Rot"],"1111":[[1],10840,0,[],"Weglimit ohne Rot"],"1112":[[1,2],15270,360,[],"Weglimit ohne Rot"],"1113":[[1,3],7250,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1120":[[1,2,0],14945,360,[],"Weglimit ohne Rot"],"1121":[[1,2],16390,360,[],"Weglimit ohne Rot"],"1122":[[1,2],14480,360,[],"Weglimit ohne Rot"],"1123":[[1,2,3],12390,360,[[659,150],[262,150],[784,300]],"Fehlt: GR"],"1130":[[1,3],5150,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1131":[[1,3],5150,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1132":[[1,3],5150,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1133":[[1,3],5150,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1200":[[1,2,0],14155,360,[],"Weglimit ohne Rot"],"1201":[[1,2,0],16065,360,[],"Weglimit ohne Rot"],"1202":[[1,2,0],20000,720,[],"Kurs: Zeitlimit"],"1203":[[1,2,0,3],12315,360,[[659,150],[262,150],[1047,150],[784,300]],"Blau ca. 360"],"1210":[[1,2,0],15355,360,[],"Weglimit ohne Rot"],"1211":[[1,2],16390,360,[],"Weglimit ohne Rot"],"1212":[[1,2],20000,720,[],"Kurs: Zeitlimit"],"1213":[[1,2,3],12800,360,[[659,150],[262,150],[784,300]],"Fehlt: GR"],"1220":[[1,2,0],14155,360,[],"Weglimit ohne Rot"],"1221":[[1,2],15600,360,[],"Weglimit ohne Rot"],"1222":[[1,2],13690,360,[],"Weglimit ohne Rot"],"1223":[[1,2,3],11600,360,[[659,150],[262,150],[784,300]],"Fehlt: GR"],"1230":[[1,2,3],10290,360,[[659,150],[262,150],[784,300]],"Fehlt: GR"],"1231":[[1,2,3],10290,360,[[659,150],[262,150],[784,300]],"Fehlt: GR"],"1232":[[1,2,3],10290,360,[[659,150],[262,150],[784,300]],"Fehlt: GR"],"1233":[[1,2,3],10290,360,[[659,150],[262,150],[784,300]],"Fehlt: GR"],"1300":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1301":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1302":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1303":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1310":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1311":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1312":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1313":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1320":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1321":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1322":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1323":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1330":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1331":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1332":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"1333":[[1,3],3050,0,[[659,150],[784,300]],"Fehlt: GR BL"],"2000":[[2,0],12965,360,[],"Weglimit ohne Rot"],"2001":[[2,0,1],14865,360,[],"Weglimit ohne Rot"],"2002":[[2,0],18895,720,[],"Weglimit ohne Rot"],"2003":[[2,0,3],10875,360,[[262,150],[1047,150],[784,300]],"Fehlt: GE"],"2010":[[2,0,1],14620,360,[],"Weglimit ohne Rot"],"2011":[[2,0,1],15655,360,[],"Weglimit ohne Rot"],"2012":[[2,0,1],20000,720,[],"Kurs: Zeitlimit"],"2013":[[2,0,1,3],12315,360,[[262,150],[1047,150],[659,150],[784,300]],"Blau ca. 360"],"2020":[[2,0],19360,720,[],"Weglimit ohne Rot"],"2021":[[2,0,1],20000,720,[],"Kurs: Zeitlimit"],"2022":[[2,0],18895,720,[],"Weglimit ohne Rot"],"2023":[[2,0,3],16805,720,[[262,150],[1047,150],[784,300]],"Fehlt: GE"],"2030":[[2,0,3],9555,360,[[262,150],[1047,150],[784,300]],"Fehlt: GE"],"2031":[[2,0,3],9555,360,[[262,150],[1047,150],[784,300]],"Fehlt: GE"],"2032":[[2,0,3],9555,360,[[262,150],[1047,150],[784,300]],"Fehlt: GE"],"2033":[[2,0,3],9555,360,[[262,150],[1047,150],[784,300]],"Fehlt: GE"],"2100":[[2,1,0],14155,360,[],"Weglimit ohne Rot"],"2101":[[2,1,0],16065,360,[],"Weglimit ohne Rot"],"2102":[[2,1,0],20000,720,[],"Kurs: Zeitlimit"],"2103":[[2,1,0,3],12315,360,[[262,150],[659,150],[1047,150],[784,300]],"Blau ca. 360"],"2110":[[2,1,0],14945,360,[],"Weglimit ohne Rot"],"2111":[[2,1],15980,360,[],"Weglimit ohne Rot"],"2112":[[2,1],20000,720,[],"Kurs: Zeitlimit"],"2113":[[2,1,3],12390,360,[[262,150],[659,150],[784,300]],"Fehlt: GR"],"2120":[[2,1,0],20000,720,[],"Kurs: Zeitlimit"],"2121":[[2,1],20000,720,[],"Kurs: Zeitlimit"],"2122":[[2,1],19620,720,[],"Weglimit ohne Rot"],"2123":[[2,1,3],17530,720,[[262,150],[659,150],[784,300]],"Fehlt: GR"],"2130":[[2,1,3],10290,360,[[262,150],[659,150],[784,300]],"Fehlt: GR"],"2131":[[2,1,3],10290,360,[[262,150],[659,150],[784,300]],"Fehlt: GR"],"2132":[[2,1,3],10290,360,[[262,150],[659,150],[784,300]],"Fehlt: GR"],"2133":[[2,1,3],10290,360,[[262,150],[659,150],[784,300]],"Fehlt: GR"],"2200":[[2,0],12965,360,[],"Weglimit ohne Rot"],"2201":[[2,0,1],14865,360,[],"Weglimit ohne Rot"],"2202":[[2,0],18895,720,[],"Weglimit ohne Rot"],"2203":[[2,0,3],10875,360,[[262,150],[1047,150],[784,300]],"Fehlt: GE"],"2210":[[2,1,0],14155,360,[],"Weglimit ohne Rot"],"2211":[[2,1],15190,360,[],"Weglimit ohne Rot"],"2212":[[2,1],19620,720,[],"Weglimit ohne Rot"],"2213":[[2,1,3],11600,360,[[262,150],[659,150],[784,300]],"Fehlt: GR"],"2220":[[2,0],12965,360,[],"Weglimit ohne Rot"],"2221":[[2,1],14400,360,[],"Weglimit ohne Rot"],"2222":[[2],12500,360,[],"Weglimit ohne Rot"],"2223":[[2,3],10410,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2230":[[2,3],9090,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2231":[[2,3],9090,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2232":[[2,3],9090,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2233":[[2,3],9090,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2300":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2301":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2302":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2303":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2310":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2311":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2312":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2313":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2320":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2321":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2322":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2323":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2330":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2331":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2332":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"2333":[[2,3],7780,360,[[262,150],[784,300]],"Fehlt: GR GE"],"3000":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3001":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3002":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3003":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3010":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3011":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3012":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3013":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3020":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3021":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3022":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3023":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3030":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3031":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3032":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3033":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3100":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3101":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3102":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3103":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3110":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3111":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3112":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3113":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3120":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3121":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3122":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3123":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3130":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3131":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3132":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3133":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3200":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3201":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3202":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3203":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3210":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3211":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3212":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3213":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3220":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3221":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3222":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3223":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3230":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3231":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3232":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3233":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3300":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3301":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3302":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3303":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3310":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3311":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3312":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3313":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3320":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3321":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3322":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3323":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3330":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3331":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3332":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"],"3333":[[3],540,0,[[784,300]],"Fehlt: GR GE BL"]};
+const names=['Grün','Gelb','Blau','Rot'],colors=['#008454','#ffcd29','#2257c8','#c62536'],get=id=>document.getElementById(id);
+let saved=null, ctx, timers=[], order=[0,1,2,3];
+const labels=order.map((_,i)=>{
+ const label=document.createElement('label');
+ label.innerHTML='<span>Blatt '+(i+1)+'</span><b aria-hidden="true"></b><select aria-label="Farbe von Blatt '+(i+1)+'">'+names.map((n,j)=>'<option value="'+j+'">'+n+'</option>').join('')+'</select>';
+ get('track').append(label);label.lastChild.onchange=e=>{order[i]=Number(e.target.value);draw()};return label;
+});
+function stop(){if(ctx){ctx.close();ctx=null}timers.forEach(clearTimeout);timers=[];labels.forEach(l=>l.children[1].classList.remove('active'))}
+function draw(){
+ stop();planLabel();get('answer').hidden=true;get('audioproblem').textContent='';
+ labels.forEach((l,i)=>{let c=order[i],b=l.children[1];b.style.background=colors[c];b.style.color=c==1?'#112d42':'white';b.textContent=names[c];l.lastChild.value=c})
+}
+get('mix').onclick=()=>{order=Array.from({length:4},()=>Math.floor(Math.random()*4));draw()};
+function planLabel(){
+ get('plantext').textContent=saved?'Gespeicherte Probe · '+saved.map(i=>names[i]).join(' → '):'Für die Musikprobe jede Farbe einmal wählen und Rot ans Ende legen.';
+}
+get('reset').onclick=()=>{order=[0,1,2,3];saved=null;draw()};
+get('swap').onclick=()=>{order=order.map(i=>i===0?2:i===2?0:i);draw()};
+get('save').onclick=()=>{
+ draw();
+ if(order[3]!==3||new Set(order).size!==4){
+  get('audioproblem').textContent='Probe abgelehnt. Wählt vier verschiedene Farben und Rot als letztes Blatt.';return
+ }
+ saved=order.slice();planLabel();playOrder()
+};
+get('show').onclick=()=>{
+ stop();const [seen,ms,angle,notes,reason]=runs[order.join('')];
+ get('seen').textContent='Erste Treffer · '+seen.map(i=>names[i]).join(' → ')+'  ·  '+seen.length+'/4';
+ get('end').textContent='Kurszeit '+(ms/1000).toFixed(3).replace('.',',')+' s. '+(angle?'Blau · '+Math.round(angle/360)+' × 360° rechts. ':'Keine Drehung. ')+(notes.length?'Rot · Endstopp. '+(seen.length===4?'Alle vier Farben lösen das Bonusmotiv aus.':'Das Bonusmotiv entfällt.'):'Stopp ohne Finale. '+reason+'.');
+ get('melody').textContent=notes.length?'Schlussmelodie in Hz  ·  '+notes.map(n=>n[0]).join(' → '):'Es gibt keine Schlussmelodie.';
+ get('match').textContent=saved&&notes.length&&seen.length===4?(seen.join('')===saved.join('')?'Probe stimmt':'Andere Folge'):'';
+ get('match').style.color=get('match').textContent==='Probe stimmt'?'#006864':'#9c3e00';
+ get('play').hidden=!notes.length;get('answer').hidden=false
+};
+get('play').onclick=playOrder;
+async function playOrder(){
+ stop();try{
+ const [seen,,,notes]=runs[order.join('')];if(!notes.length)return;
+ const a=ctx=new AudioContext();await a.resume();if(ctx!==a)return;
+ let ms=50;const start=a.currentTime;
+ notes.forEach(([hz,d],i)=>{const o=a.createOscillator(),g=a.createGain(),t=start+ms/1000,end=t+d/1000;
+ o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.17,t+.008);g.gain.setValueAtTime(.17,end-.008);g.gain.linearRampToValueAtTime(0,end);o.connect(g);g.connect(a.destination);o.start(t);o.stop(end);
+ const b=labels[order.indexOf(seen[i])].children[1];timers.push(setTimeout(()=>b.classList.add('active'),ms),setTimeout(()=>b.classList.remove('active'),ms+d));ms+=d});
+ timers.push(setTimeout(stop,ms+100))
+ }catch(e){get('audioproblem').textContent='Hier ist keine Audiowiedergabe verfügbar. Öffnet Hoervergleich.mp4 für zwei Beispiele.'}
+};
+draw();
+
+function readNumber(id){
+ const raw=get(id).value.trim().replace(',','.');
+ if(!raw)return null;
+ const x=Number(raw);
+ return /^\d+(?:\.\d+)?$/.test(raw)&&Number.isFinite(x)?x:NaN;
+}
+function fmt(value){return Number(value.toFixed(2)).toLocaleString('de-CH',{useGrouping:false,maximumFractionDigits:2}).replace('.',',')}
+function analyze(){
+ let deviations=[];
+ for(let i=1;i<=3;i++){
+   const x=readNumber('angle'+i),o=get('result'+i);
+   o.className='';
+   if(x===null){o.textContent='';continue}
+   if(!Number.isFinite(x)||x>10000){o.textContent='Drehwinkel prüfen';o.className='warn';continue}
+   const delta=Number((x-360).toFixed(8)),ok=Math.abs(delta)<=10;
+   deviations.push(Math.abs(delta));
+   o.textContent=(delta>0?'+':'')+fmt(delta)+'° · '+(ok?'im Bereich':'ausserhalb');
+   if(!ok)o.className='warn';
+ }
+ get('stats').textContent=deviations.length===3?
+   deviations.filter(v=>v<=10).length+' von 3 im Winkelbereich. Mittlere absolute Abweichung '+fmt(deviations.reduce((a,b)=>a+b,0)/3)+'°.':'';
+ const n=readNumber('frames'),fps=readNumber('fps'),o=get('delay');
+ o.className='';
+ if(n===null||fps===null){o.textContent='';return}
+ if(!Number.isSafeInteger(n)||!(fps>0)||!Number.isFinite(n*1000/fps)||!Number.isFinite(1000/fps)){
+  o.textContent='Ganze Bilddifferenz und positive Bildrate eintragen.';o.className='warn';return
+ }
+ const step=1000/fps;
+ o.textContent=(n===0?'Beide Ereignisse liegen im selben Bild.':'Zeit bis zum Stillstand ≈ '+fmt(n*step)+' ms.')+' Ein Bild entspricht '+fmt(step)+' ms.';
+}
+get('lab').addEventListener('input',analyze);
+analyze();
+</script></html>
