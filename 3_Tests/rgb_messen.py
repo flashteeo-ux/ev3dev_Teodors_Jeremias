@@ -11,14 +11,19 @@ from pybricks.tools import wait
 def measure(sensor, brick):
     totals = [0, 0, 0]
     for index in range(10):
-        if Button.DOWN in brick.buttons.pressed():
-            return None
-        sample = sensor.rgb()
+        for _ in range(5):
+            if Button.DOWN in brick.buttons.pressed():
+                return None
+            wait(10)
+        red, green, blue = sensor.rgb()
+        sample = red, green, blue
+        for value in sample:
+            if type(value) not in (int, float) or not 0 <= value <= 100:
+                raise ValueError("RGB")
         print(index + 1, sample)
         for channel in range(3):
             totals[channel] += sample[channel]
-        wait(50)
-    return tuple((value + 5) // 10 for value in totals)
+    return tuple(int(value / 10 + 0.5) for value in totals)
 
 
 def main():
@@ -46,11 +51,14 @@ def main():
                 brick.screen.print("Unten: Ende")
             held = Button.CENTER in buttons
             wait(20)
-    except OSError as error:
+    except (TypeError, ValueError, OSError) as error:
         brick.screen.clear()
         brick.screen.print("S3 pruefen")
         print(error)
-        wait(2500)
+        for _ in range(250):
+            if Button.DOWN in brick.buttons.pressed():
+                return
+            wait(10)
 
 
 if __name__ == "__main__":

@@ -1,14 +1,15 @@
-210 mm | 2000 Grad/s^2 | Weg ab Rotkante in mm 14.80 | Modellwinkel 359.81
-210 mm | 3000 Grad/s^2 | Weg ab Rotkante in mm 11.47 | Modellwinkel 359.45
-210 mm | 4000 Grad/s^2 | Weg ab Rotkante in mm 8.95 | Modellwinkel 359.74
-297 mm | 2000 Grad/s^2 | Weg ab Rotkante in mm 14.58 | Modellwinkel 359.69
-297 mm | 3000 Grad/s^2 | Weg ab Rotkante in mm 11.25 | Modellwinkel 359.75
-297 mm | 4000 Grad/s^2 | Weg ab Rotkante in mm 8.73 | Modellwinkel 359.58
+210 mm | 2000 Grad/s^2 | Weg ab Rotkante in mm 15.14 | Modellwinkel 359.67
+210 mm | 3000 Grad/s^2 | Weg ab Rotkante in mm 11.80 | Modellwinkel 359.77
+210 mm | 4000 Grad/s^2 | Weg ab Rotkante in mm 10.31 | Modellwinkel 359.72
+297 mm | 2000 Grad/s^2 | Weg ab Rotkante in mm 14.92 | Modellwinkel 359.83
+297 mm | 3000 Grad/s^2 | Weg ab Rotkante in mm 11.58 | Modellwinkel 359.59
+297 mm | 4000 Grad/s^2 | Weg ab Rotkante in mm 9.06 | Modellwinkel 359.72
 STOPP Weglimit ohne Rot
 STOPP Abgebrochen
 STOPP Abgebrochen
 STOPP Radwege ungleich
-STOPP Winkel 373 Grad
+STOPP Winkel 374 Grad
 STOPP Winkel pruefen
 STOPP Winkel pruefen
-17 Modellfaelle bestanden.
+STOPP Weglimit ohne Rot
+18 Modellfaelle bestanden.

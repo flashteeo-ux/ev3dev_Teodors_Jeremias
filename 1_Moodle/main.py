@@ -3,7 +3,7 @@
 # Projekt: Farbpartitur - musikalischer Verkehrszeichen-Assistent (B.4).
 # S3 voraus: Gruen normal, Gelb langsam, Blau 360 Grad rechts, Rot Endstopp.
 # Vier A4 quer ab 2 cm vor Gruen. Platz um die Drehachse und 2 m Boden frei halten.
-# Test A: Gruen, Gelb, Blau, Rot -> vier Toene nach sicherem Stopp.
+# Test A: Gruen, Gelb, Blau, Rot -> 160, 100 mm/s, eine Rechtsrunde, vier Toene nach sicherem Stopp.
 # Test B: Rot zuerst -> sofort bremsen, kein weiterer Fahrbefehl.
 # Ohne Rot stoppen Weg- oder Zeitlimit. Schwellen und Spurbreite real pruefen.
 # Ports: Motor links B, Motor rechts C, Farbsensor nach unten S3
@@ -11,7 +11,7 @@
 # Optional: vier Blaetter mit Links einlesen, Rot zuletzt. Nach der Fahrt
 # vergleicht play_finale die erkannte mit der vorher gehoerten Reihenfolge.
 # KI: Copilot fuer die Erstfassung, ChatGPT/Codex fuer Erweiterungen, Korrekturen und PC-Tests.
-# Version: 5.0 A4. Das Display zeigt beim Start BEREIT 5.0 A4.
+# Version: 5.1 A4. Das Display zeigt beim Start BEREIT 5.1 A4.
 # Aufbau: main initialisiert die Hardware und startet run_course.
 # follow_signs setzt Regeln um. turn_once dreht bei Blau. Phase prueft Zeit und Abbruch.
 # Bibliothek: Pybricks EV3 MicroPython. Schwellenwerte am Roboter pruefen.
@@ -34,6 +34,10 @@ TURN_TIMEOUT = 12000    # zusaetzliche Obergrenze je Drehung
 TARGET_TURN_ANGLE = 360
 INFINITY = float("inf")
 POLL_MS = 10
+MAX_RGB_MS = 15  # bei laengerer Abfrageluecke waehrend der Fahrt anhalten
+MAX_ODOMETRY_GAP = 12  # mm zwischen Fahrbasis und mittlerem Radweg
+REARM_MM = 25  # zwei Druckraender zu je 10 mm bleiben ein Schild
+YELLOW_EDGE_MM = 4  # Mischfarbe zwischen Gruen und Rot ausfiltern
 MIN_COLOR_VALUE = 30
 PROGRESS_MS = 600  # beide Raeder muessen sich bei Fahrbefehl bewegen
 MIN_PROGRESS_DEG = 3
@@ -133,9 +137,9 @@ class WheelMonitor:
     def check_progress(self, left, right, now, stopped):
         gap = abs(left - right)
         if not stopped and (now >= self.next_check or gap > MAX_WHEEL_GAP):
-            if left - self.last_left < MIN_PROGRESS_DEG:
+            if left - self.last_left < (MIN_PROGRESS_DEG if now >= self.next_check else 1):
                 raise StopRun("Motor B blockiert")
-            if right - self.last_right < MIN_PROGRESS_DEG:
+            if right - self.last_right < (MIN_PROGRESS_DEG if now >= self.next_check else 1):
                 raise StopRun("Motor C blockiert")
             self.last_left, self.last_right = left, right
             self.next_check = now + PROGRESS_MS
@@ -208,18 +212,17 @@ def detect_color_by_rgb(rgb_values):
 def confirm_color(sensor, candidate, phase):
     # Der erste Treffer hat bereits die Bremse ausgeloest. Im Stand
     # muessen zwei aufeinanderfolgende Messungen dazu passen.
-    matches = 0
+    previous = None
     for _ in range(3):
         phase.pause(POLL_MS)
         rgb = read_rgb(sensor)
         phase.check()
-        if detect_color_by_rgb(rgb) == candidate:
-            matches += 1
-            if matches == 2:
-                return rgb
-        else:
-            matches = 0
-    return None
+        current = detect_color_by_rgb(rgb)
+        # Beim Bremsen kann S3 bereits Rot erreichen. Rot hat dann Vorrang.
+        if current == previous and current in (candidate, Color.RED):
+            return current, rgb
+        previous = current
+    return None, None
 
 
 def play_tone(frequency, duration, phase):
@@ -268,7 +271,7 @@ def celebrate_color(color, count, rgb, phase):
         ev3.light.on(led)
         phase.pause(BLINK_MS)
     if count == 4 and color == Color.RED:
-        display("ALLE 4!", "Farben-Meister", Color.GREEN, phase)
+        display("ALLE 4!", "Farben-Meister", Color.RED, phase)
         play_melody(GREEN_NOTES, phase, 50)
 
 
@@ -300,9 +303,9 @@ def wait_for_standstill(left_motor, right_motor, phase):
         phase.pause(POLL_MS)
 
 
-def sample_sheet(sensor, phase):
+def sample_sheet(sensor, phase, title="S3 TEST"):
     """Zehn Messungen mit derselben Farbregel wie bei der Fahrt."""
-    display("S3 TEST", "Blatt stillhalten", Color.ORANGE, phase)
+    display(title, "Blatt stillhalten", Color.ORANGE, phase)
     samples = []
     for _ in range(10):
         phase.pause(50)
@@ -366,7 +369,7 @@ def rehearse(sensor):
     phase = Phase()
     planned = []
     while True:
-        color, _, hits = sample_sheet(sensor, phase)
+        color, _, hits = sample_sheet(sensor, phase, "MUSIKPROBE S3")
         if color is None or hits != 10:
             message = "Blatt pruefen"
         elif color in planned:
@@ -389,16 +392,21 @@ def rehearse(sensor):
         print_line("Links: Blatt", phase)
         print_line("Mitte: loeschen", phase)
         wait_for_release()
-        if menu_button() != Button.LEFT:
+        while True:
+            choice = menu_button()
+            if choice == Button.LEFT:
+                break
             wait_for_release()
-            return []
+            if choice == Button.CENTER:
+                return []
 
 
 def wait_for_start(sensor):
     """Eine Probe ist optional. Erst Mitte im Startmenue startet den Countdown."""
     planned = []
+    wait_for_release()  # Starttaste des EV3-Launchers nicht als Fahrbefehl lesen
     while True:
-        display("BEREIT 5.0 A4", "Mitte: Start", Color.ORANGE)
+        display("BEREIT 5.1 A4", "Mitte: Start", Color.ORANGE)
         ev3.screen.print("Rechts: S3-Test")
         ev3.screen.print("Links: Probe")
         ev3.screen.print("Unten: Abbruch")
@@ -414,7 +422,11 @@ def wait_for_start(sensor):
         while True:
             test_sheet(sensor)
             wait_for_release()
-            if menu_button() != Button.RIGHT:
+            choice = menu_button()
+            while choice == Button.LEFT:
+                wait_for_release()
+                choice = menu_button()
+            if choice == Button.CENTER:
                 wait_for_release()
                 break
 
@@ -426,7 +438,75 @@ def wait_for_start(sensor):
     return planned
 
 
-def turn_once(robot, left, right, phase):
+class CourseGuard:
+    """Vergleicht zwei Wegrechnungen aus denselben Drehgebern, auch nach Stopps."""
+
+    def __init__(self, robot, left, right):
+        self.robot, self.left, self.right = robot, left, right
+        self.origin = self.distance()
+        self.initial_sum = read_angle(left) + read_angle(right)
+        self.mark = 0
+        self.active_ms = 0
+        self.last_time = None
+
+    def distance(self):
+        value = self.robot.distance()
+        if type(value) not in (int, float) or not -INFINITY < value < INFINITY:
+            raise StopRun("Weg ungueltig")
+        return value
+
+    def check(self):
+        distance = self.origin - self.distance()
+        # Bei einer Drehung heben sich die beiden Radwege im Mittel auf.
+        degrees = self.initial_sum - read_angle(self.left) - read_angle(self.right)
+        wheels = degrees * WHEEL_DIAMETER * 3.141593 / 720
+        if abs(distance - wheels) > MAX_ODOMETRY_GAP:
+            raise StopRun("Weg pruefen")
+        if max(abs(distance), abs(wheels)) >= MAX_DISTANCE:
+            raise StopRun("Weglimit ohne Rot")
+        return distance
+
+    def progress(self, now, distance):
+        # Kurze Fahrversuche zusammenzaehlen, Standzeiten nicht mitrechnen.
+        if self.last_time is not None:
+            self.active_ms += now - self.last_time
+        self.last_time = now
+        if distance >= self.mark + 2:
+            self.mark = distance
+            self.active_ms = 0
+        elif self.active_ms >= PROGRESS_MS:
+            raise StopRun("Kein Fortschritt")
+
+
+class SignFilter:
+    def __init__(self):
+        self.last = None
+        self.neutral_start = None
+        self.yellow_start = None
+
+    def candidate(self, color, distance):
+        if color != Color.YELLOW:
+            self.yellow_start = None
+        if color is None:
+            if self.neutral_start is None:
+                self.neutral_start = distance
+            elif distance - self.neutral_start >= REARM_MM:
+                self.last = None
+            return None
+        if color == self.last:
+            self.neutral_start = None
+            return None
+        # Gruen und Rot koennen am Blattrand kurz wie Gelb aussehen.
+        # Rot selbst bleibt immer sofort bremswirksam.
+        if color == Color.YELLOW and self.last == Color.GREEN:
+            if self.yellow_start is None:
+                self.yellow_start = distance
+            if distance - self.yellow_start < YELLOW_EDGE_MM:
+                return None
+        return color
+
+
+def turn_once(robot, left, right, phase, guard):
     """Bei Blau nach rechts drehen und die gerade Spur wieder aufnehmen."""
     phase.turn_start = phase.check()
     display("BLAU DREHUNG", "360 Grad rechts", Color.ORANGE, phase)
@@ -441,6 +521,7 @@ def turn_once(robot, left, right, phase):
         monitor.check(phase.check(), turn_angle=turned)
         turn_speed = max(18, min(75, remaining * 2))
         phase.check()
+        guard.check()
         robot.drive(0, turn_speed)
         phase.pause(POLL_MS)
 
@@ -454,53 +535,51 @@ def turn_once(robot, left, right, phase):
 
 def follow_signs(robot, left, right, sensor, phase):
     """Jedes Schild steuert die Fahrt. Jede Farbe liefert nur eine Schlussnote."""
-    origin = robot.distance()
+    guard = CourseGuard(robot, left, right)
+    signs = SignFilter()
     speed = NORMAL_SPEED
     colors = []
-    last_sign = None
-    neutral_since = None
+    repeated = False
     last_angle = None
     monitor = None
     display("RUECKWAERTS", "Suche Zeichen", Color.GREEN, phase)
     while True:
+        distance = guard.check()
+        before = phase.check()
+        rgb = read_rgb(sensor)
         now = phase.check()
-        if abs(robot.distance() - origin) >= MAX_DISTANCE:
-            raise StopRun("Weglimit ohne Rot")
-        color = detect_color_by_rgb(read_rgb(sensor))
-        phase.check()
-
-        # Ein kurzer weisser Druckrand soll dasselbe Schild nicht neu ausloesen.
-        if color is None:
-            if neutral_since is None:
-                neutral_since = now
-            elif now - neutral_since >= 150:
-                last_sign = None
-        else:
-            neutral_since = None
-
-        if color is not None and color != last_sign:
+        if monitor is not None and now - before >= MAX_RGB_MS:
+            raise StopRun("S3 zu langsam")
+        color = signs.candidate(detect_color_by_rgb(rgb), distance)
+        if color is not None:
             brake(robot, left, right)
             wait_for_standstill(left, right, phase)
             if monitor is not None:
                 monitor.check(phase.check(), stopped=True)
+                guard.progress(now, distance)
+                guard.last_time = None
                 monitor = None
-            confirmed = confirm_color(sensor, color, phase)
-            if confirmed is None:
+            guard.check()
+            color, confirmed = confirm_color(sensor, color, phase)
+            if color is None:
                 continue
-            last_sign = color
-            if color not in colors:
+            signs.last = color
+            signs.neutral_start = None
+            if color in colors:
+                repeated = True
+            else:
                 colors.append(color)
             celebrate_color(color, len(colors), confirmed, phase)
 
             # Verkehr hat Vorrang. Nach bestaetigtem Rot ist die Fahrt beendet.
             if color == Color.RED:
-                return colors, phase.check(), last_angle
+                return colors, phase.check(), last_angle, repeated
             if color == Color.GREEN:
                 speed = NORMAL_SPEED
             elif color == Color.YELLOW:
                 speed = SLOW_SPEED
             elif color == Color.BLUE:
-                last_angle = turn_once(robot, left, right, phase)
+                last_angle = turn_once(robot, left, right, phase, guard)
                 speed = NORMAL_SPEED
             display("RUECKWAERTS", str(-speed) + " mm/s", Color.GREEN, phase)
             continue
@@ -508,25 +587,44 @@ def follow_signs(robot, left, right, sensor, phase):
         if monitor is None:
             monitor = WheelMonitor(left, right, phase)
             phase.check()
+            guard.progress(phase.check(), guard.check())
             robot.drive(speed, 0)
         else:
             monitor.check(phase.check())
+            guard.progress(now, guard.check())
         phase.pause(POLL_MS)
 
 
 def run_course(robot, left, right, sensor):
     phase = Phase(COURSE_TIMEOUT, "Kurs: Zeitlimit")
     try:
-        return follow_signs(robot, left, right, sensor, phase)
-    finally:
-        # Auch bei Abbruch, Zeitlimit und Geraetefehlern beide Raeder bremsen.
-        brake(robot, left, right)
+        try:
+            return follow_signs(robot, left, right, sensor, phase)
+        finally:
+            brake(robot, left, right)
+    except Exception:
+        # Motoren sind bereits gebremst. Auch bei gehaltener Taste nachpruefen.
+        # Eine fehlende Bestaetigung hat Vorrang vor der urspruenglichen Meldung.
+        wait_for_standstill(left, right, StopCheck())
+        raise
 
 
-def play_finale(colors, course_ms, angle, planned, phase):
+class StopCheck:
+    """Nur nach dem Bremsbefehl. Die 500-ms-Grenze bleibt wirksam."""
+    def __init__(self):
+        self.clock = StopWatch()
+
+    def check(self):
+        return self.clock.time()
+
+    def pause(self, duration):
+        wait(duration)
+
+
+def play_finale(colors, course_ms, angle, repeated, planned, phase):
     """Nur die tatsaechliche Fahrt bestimmt die Schlussmelodie."""
     initials, notes = score(colors)
-    same_order = colors == planned
+    same_order = colors == planned and not repeated
     status = Color.RED
     display("STOPP ROT", "Farben: " + str(len(colors)) + "/4", status, phase)
     print_line("Kurs: " + str(course_ms) + " ms", phase)
@@ -565,9 +663,9 @@ def main():
         step = "Start"
         planned = wait_for_start(sensor)
         step = "Fahrt"
-        colors, course_ms, angle = run_course(robot, left_motor, right_motor, sensor)
+        colors, course_ms, angle, repeated = run_course(robot, left_motor, right_motor, sensor)
         step = "Abschluss"
-        play_finale(colors, course_ms, angle, planned, Phase())
+        play_finale(colors, course_ms, angle, repeated, planned, Phase())
     except StopRun as reason:
         report_stop("STOPP", str(reason))
     except Exception as error:

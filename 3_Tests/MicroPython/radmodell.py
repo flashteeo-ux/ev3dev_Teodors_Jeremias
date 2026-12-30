@@ -3,7 +3,7 @@
 Der Zeitverlauf wird aus zwei Radgeschwindigkeiten berechnet. Das Programm
 erhaelt nur gerundete Drehgeberwerte. Die Modellparameter sind Annahmen.
 """
-from math import pi
+from math import pi, cos, sin
 
 
 class Color:
@@ -28,6 +28,7 @@ class Wheel:
     def __init__(self, port):
         self.port = port
         self.position = self.velocity = self.target = 0.0
+        self.extra = 0.0
         self.braked = False
 
     def advance(self, ms):
@@ -35,15 +36,23 @@ class Wheel:
         limit = (brick.deceleration if self.braked else 900) * ms / 1000
         change = max(-limit, min(limit, self.target - self.velocity))
         self.position += (self.velocity + change / 2) * ms / 1000
+        if self.braked and self.extra:
+            # Zusatzweg ueber mehrere Zeitschritte statt Positionssprung.
+            delta = min(abs(self.extra), 0.25 * ms)
+            delta = delta if self.extra > 0 else -delta
+            self.position += delta
+            self.extra -= delta
         self.velocity += change
 
     def distance(self):
-        return -brick.distance()
+        return round(-brick.distance())
 
     def angle(self):
         return round(self.position)
 
     def speed(self):
+        if self.extra:
+            return 250 if self.extra > 0 else -250
         return round(self.velocity)
 
     def brake(self):
@@ -60,6 +69,8 @@ class EV3Brick:
 
     def setup(self, sequence, width=210, slowdown=3000, cancel=None, menu=False, drag=1, overrun=0,
               plan=(), angle_fault=None):
+        self.released = False
+        self.x = self.y = 0.0
         self.plan, self.angle_fault = plan, angle_fault
         self.drag, self.overrun = drag, overrun
         self.sequence, self.width = sequence, width
@@ -78,9 +89,12 @@ class EV3Brick:
         return delta * 28 / TRACK
 
     def moving(self):
-        return any(abs(w.velocity) > 0.5 for w in self.wheels.values())
+        return any(abs(w.velocity) > 0.5 or w.extra for w in self.wheels.values())
 
     def pressed(self):
+        if not self.released:
+            self.released = True
+            return []
         if self.cancel is not None and self.now >= self.cancel:
             return [Button.DOWN]
         if self.plan and self.now < 4400:
@@ -129,10 +143,14 @@ class ColorSensor:
             return sample
         if brick.menu:
             return (40.0, 46.2, 8.0)
-        x = brick.distance() - 20
+        # S3 sitzt im Modell 84 mm vor der Achse in Fahrtrichtung.
+        heading = brick.heading() * pi / 180
+        x = brick.x + 84 * (cos(heading) - 1) - 20
+        lateral = brick.y + 84 * sin(heading)
+        half_width = (297 if brick.width == 210 else 210) / 2
         i = int(x // brick.width)
         wait(7)
-        if 0 <= i < len(brick.sequence):
+        if abs(lateral) <= half_width and 0 <= i < len(brick.sequence):
             return SAMPLES[brick.sequence[i]]
         return SAMPLES[0]
 
@@ -143,6 +161,8 @@ class DriveBase:
         self.left, self.right = left, right
 
     def drive(self, speed, rate):
+        if brick.sound:
+            brick.overlap = True
         if not brick.active:
             brick.starts += 1
         brick.active = True
@@ -151,7 +171,7 @@ class DriveBase:
         self.right.target = speed / MM_PER_DEG - rate * TRACK / 56
 
     def distance(self):
-        return -brick.distance()
+        return round(-brick.distance())
 
     def angle(self):
         heading = round(brick.heading(True))
@@ -165,8 +185,8 @@ class DriveBase:
         if self.left.target > 0 and self.right.target < 0:
             # Getrennter Fehlerfall: zusaetzliche Raddrehung beim Bremsen.
             extra = brick.overrun * TRACK / 56
-            self.left.position += extra
-            self.right.position -= extra
+            self.left.extra = extra
+            self.right.extra = -extra
         brick.active = False
         self.left.target = self.right.target = 0
         brick.stop_at = brick.now
@@ -183,8 +203,14 @@ class StopWatch:
 def wait(ms):
     while ms > 0:
         step = min(2, ms)
+        old = brick.distance()
+        initial = brick.heading()
         for wheel in brick.wheels.values():
             wheel.advance(step)
+        arc = brick.distance() - old
+        middle = (initial + brick.heading()) * pi / 360
+        brick.x += arc * cos(middle)
+        brick.y += arc * sin(middle)
         brick.now += step
         ms -= step
         if brick.now > 35000:

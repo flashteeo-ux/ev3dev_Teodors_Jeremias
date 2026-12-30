@@ -1,6 +1,6 @@
 # Zwei einzeln modellierte Räder
 
-Diese zusätzliche Prüfung führt die unveränderte Datei `1_Moodle/main.py` mit einem zweiten Gerätemodell aus. Sie ist fürs Üben und für die technische Kontrolle am Computer gedacht. Nur die Dateien in `1_Moodle` sind für die Abgabe vorgesehen.
+Diese zusätzliche Prüfung führt die unveränderte Datei `1_Moodle/main.py` mit einem zweiten Gerätemodell aus. Sie ist fürs Üben und für die technische Kontrolle am Computer gedacht. Nur die Datei in `1_Moodle` ist für die Abgabe vorgesehen.
 
 ## So wiederholt ihr die Prüfung
 
@@ -12,9 +12,9 @@ Optional kann man mit einem installierten Unix-Port von MicroPython denselben Te
 
     micropython pruefen.py
 
-Die Testprogramme gehören nicht auf den EV3. Sie stellen die verwendeten Pybricks-Aufrufe für die Dauer des Testprozesses auf das PC-Modell um. Für die 17 Fälle sind keine zusätzlichen Python-Pakete erforderlich. Die sieben STOPP-Zeilen in Ergebnisse.txt sind erwartete Reaktionen auf fehlendes Rot, zwei Tastendrücke, ungleiche Radwege, das Überschreiten des Zielwinkels und zwei widersprüchliche Winkelmeldungen.
+Die Testprogramme gehören nicht auf den EV3. Sie stellen die verwendeten Pybricks-Aufrufe für die Dauer des Testprozesses auf das PC-Modell um. Für die 18 Fälle sind keine zusätzlichen Python-Pakete erforderlich. Die acht STOPP-Zeilen in Ergebnisse.txt sind erwartete Reaktionen auf fehlendes Rot, zwei Tastendrücke, ungleiche Radwege, das Überschreiten des Zielwinkels und zwei widersprüchliche Winkelmeldungen sowie seitliches Abdriften.
 
-## Was die 17 Fälle prüfen
+## Was die 18 Fälle prüfen
 
 | Fall | Versuchsaufbau | Erwartung |
 |---|---|---|
@@ -29,14 +29,15 @@ Die Testprogramme gehören nicht auf den EV3. Sie stellen die verwendeten Pybric
 | 14 | Musikprobe und Fahrt gleich | Gleiche Tonfolge und «Probe stimmt» |
 | 15 | Grün und Blau nach der Probe vertauscht | «Andere Folge» und Töne der gefahrenen Strecke |
 | 16 und 17 | Winkel bleibt bei null oder springt auf 360° | «Winkel pruefen» und Stopp vor 30° Modellwinkel |
+| 18 | Linkes Rad bei 96 % auf schmaler Strecke | Der Sensor verfehlt Rot seitlich. Weglimit statt Finale. |
 
 ## Warum sich manche Ergebnisse unterscheiden
 
-Das einfache PC-Modell aus test_ev3.py enthält einen Idealfall ohne mechanischen Bremsweg und gesonderte Varianten mit Nachlauf. Hier berechnet radmodell.py die Bewegung jedes Rades in Schritten von höchstens 2 ms. Die Fahrbasis erhält nur gerundete Winkel. Das Programm sieht die Drehgeschwindigkeit in Grad pro Sekunde. 160 mm/s entsprechen bei 56 mm Raddurchmesser rund 327°/s pro Rad.
+Das einfache PC-Modell aus test_ev3.py enthält einen Idealfall ohne mechanischen Bremsweg und gesonderte Varianten mit Nachlauf. Hier berechnet radmodell.py die Bewegung jedes Rades in Schritten von höchstens 2 ms. Die Fahrbasis meldet gerundete Winkel und Millimeter. Das Modell integriert Position und Richtung und legt S3 um 84 mm vor die Achse. Die tatsächliche Montage nachmessen. Das Programm sieht die Drehgeschwindigkeit in Grad pro Sekunde. 160 mm/s entsprechen bei 56 mm Raddurchmesser rund 327°/s pro Rad.
 
 Für die Beschleunigung nehmen wir 900°/s² an. Beim Bremsen rechnen wir mit 2000, 3000 oder 4000°/s². Die Sensormessung dauert im Modell 7 ms. Die Auswertung geht von einer Spurweite von 114 mm, identischen Rädern und einer ebenen Fläche ohne Schlupf aus. Beim Drehen laufen die beiden Räder gegensinnig, sodass sich die mittlere Fahrstrecke nicht mehr ändert.
 
-Die sechs Modellfahrten ergaben 8,73 bis 14,80 mm ab Rotkante und 359,45 bis 359,81 Grad bei Blau. Diese Werte sind Modellannahmen und Simulationsergebnisse.
+Die sechs Modellfahrten ergaben 9,06 bis 15,14 mm ab Rotkante und 359,59 bis 359,83 Grad bei Blau. Diese Werte sind Modellannahmen und Simulationsergebnisse.
 
 ## Testumgebung und Grenzen
 

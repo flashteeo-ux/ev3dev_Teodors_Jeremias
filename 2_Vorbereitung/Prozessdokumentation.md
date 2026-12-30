@@ -46,7 +46,7 @@ Die Modellwerte erlauben einen Vergleich der Versionen. Auf den Seiten 4–6 ist
 
 **Warum**   Die Drehung erfolgt jetzt unterwegs. Das frühere Suchlimit von 10 s wäre für den vollständigen Kurs zu kurz.
 
-**Ergebnis**   Im idealen Modell dauert die Querfahrt inklusive Farbsignalen 12,315 s bis zum Finale. Auf Rot kommt der Bremsbefehl bereits nach 11,655 s. Ohne Rot greift im Standardversuch das Weglimit.
+**Ergebnis**   Im idealen Modell dauert die Querfahrt inklusive Farbsignalen 12,305 s bis zum Finale. Auf Rot kommt der Bremsbefehl bereits nach 11,645 s. Ohne Rot greift im Standardversuch das Weglimit.
 
 ## 6   Fehlende und frühe Schilder prüfen
 
@@ -54,7 +54,11 @@ Die Modellwerte erlauben einen Vergleich der Versionen. Auf den Seiten 4–6 ist
 
 **Warum**   Eine gespeicherte Musikprobe darf kein Schild ersetzen. Ein Abbruch muss auch beim Drehen oder Musizieren möglich sein.
 
-**Ergebnis**   Alle 77 PC-Testgruppen und 17 weiteren Fälle im Radmodell bestanden. Der Abbruch beendet den Ton und veranlasst das Bremsen beider Motoren.
+**Ergebnis**   Alle 92 PC-Testgruppen und 18 weiteren Fälle im Radmodell bestanden. Der Abbruch beendet den Ton und veranlasst das Bremsen beider Motoren.
+
+## Sicherheit nach der Codeprüfung
+
+Vor dem Start müssen alle Tasten frei sein. Zwei Rotwerte im Stand haben auch nach einem blauen Treffer Vorrang. Bei eingefrorener Wegmeldung bremst der EV3 im PC-Test nach 12,8 mm. Beide Wegrechnungen nutzen die Drehgeber und erkennen gemeinsamen Schlupf nicht.
 
 ## Drei konkrete Testfälle
 
@@ -62,11 +66,11 @@ Die Modellwerte erlauben einen Vergleich der Versionen. Auf den Seiten 4–6 ist
 |---|---|---|
 | Grün, Gelb, Blau, Rot | Langsamer ab Gelb, Rechtsdrehung bei Blau | Stopp auf Rot, vier Schlussnoten |
 | Rot vor Blau | Rot beendet die Fahrt sofort nach Bestätigung | Keine Drehung, nur Rot im Finale |
-| Grün, Gelb, Blau | Drehung bei Blau, Weiterfahrt bis 1,05 m | Stopp nach 14,155 s, kein Finale |
+| Grün, Gelb, Blau | Drehung bei Blau, Weiterfahrt bis 1,05 m | Stopp nach 14,145 s, kein Finale |
 
 ## Warum wir am EV3 nachmessen
 
-324 Modellfahrten variierten Blattlage, Reihenfolge, Druckrand, Messfleck und Bremsdauer. Die Sensormitte stand zwischen 0,17 mm vor und 16,04 mm hinter der Rotkante. Ein breiter Messfleck kann Rot schon vor der Kante erfassen. Die längste Kurszeit dieser Gruppe war 16,012 s.
+324 Modellfahrten variierten Blattlage, Reihenfolge, Druckrand, Messfleck und Bremsdauer. Die Sensormitte stand zwischen 1,53 mm vor und 16,04 mm hinter der Rotkante. Ein breiter Messfleck kann Rot schon vor der Kante erfassen. Die längste Kurszeit dieser Gruppe war 15,892 s.
 
 Quellen sind Mathematik 1.4, Abschnitt B.4, EV3 Projektablauf und Bewertung sowie die Testprotokolle in 3_Tests. Copilot unterstützte den Erstentwurf. ChatGPT und Codex halfen bei Code, Tests, Text, Grafiken, Folien und Videos. Das Team ergänzt eigene Beobachtungen.
 
@@ -89,9 +93,13 @@ Draufsicht mit S3 am Heck. Die Sensormitte startet 2 cm vor Grün. Die Strecke b
 
 Abschnitt B.4 nennt als Ziel eine regelkonforme Fahrt durch einen markierten Kurs. Rot, Grün und Blau sind Beispiele. Wir übernehmen diese Regeln. Drehrichtung, Winkel, Tempo und das gelbe Schild sind unsere Ausgestaltung. Eine durchgehende Linie oder ein bestimmter Drehwinkel sind dort nicht vorgeschrieben.
 
+## Sicherheit an Kanten
+
+Nach Grün muss Gelb über 4 mm sichtbar bleiben. Rot bremst sofort. Erst 25 mm neutraler Boden geben dasselbe Schild erneut frei. Dauert eine RGB-Abfrage während der Fahrt mindestens 15 ms, hält der EV3 vorsorglich an. Unten bis zum Stillstand halten.
+
 ## Die Musikprobe
 
-Mit Links vier verschiedene Blätter einzeln einlesen, Rot zuletzt. Der EV3 speichert die Reihenfolge nur bis zum Neustart. Bei vier erkannten Farben vergleicht er die Fahrt mit der Probe. «Andere Folge» bedeutet, dass sich die Reihenfolge geändert hat. Die gemessenen Farben bestimmen die Musik.
+Mit Links vier verschiedene Blätter mit je 10/10 Treffern einlesen, Rot zuletzt. Der EV3 speichert die Reihenfolge nur bis zum Neustart. Bei vier erkannten Farben vergleicht er die Fahrt mit der Probe. «Andere Folge» bedeutet, dass sich die Reihenfolge geändert hat. Das Bonusmotiv bei vier Farben spielt vor dem Finale mit roter LED.
 
 # Fahrbasis und Farbsensor
 
@@ -126,7 +134,7 @@ Die angezeigten Werte am realen Sensor ablesen. Die Beispiele aus der Simulation
 
 ## RGB-Werte aufnehmen
 
-Bei «BEREIT 5.0 A4» jede Karte unter S3 legen und rechts drücken. Mittelwert und Namen ablesen. «10/10 gleich» bedeutet, dass alle Proben zur Einstufung des Mittels passen. Namen mit der Karte vergleichen. Rechts misst erneut. Mitte führt zum Startmenü.
+Bei «BEREIT 5.1 A4» jede Karte unter S3 legen und rechts drücken. Mittelwert und Namen ablesen. «10/10 gleich» bedeutet, dass alle Proben zur Einstufung des Mittels passen. Namen mit der Karte vergleichen. Rechts misst erneut. Mitte führt zum Startmenü.
 
 Licht A _____________________________     Licht B _____________________________
 

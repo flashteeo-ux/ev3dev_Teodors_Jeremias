@@ -6,26 +6,26 @@ Der Roboter fährt rückwärts, bremst bei jeder neuen Farbe und spielt ihr Moti
 
 Die letzte Zeile ruft main() auf. Die Funktion verbindet den linken Motor mit Port B, den rechten mit C und den Farbsensor mit S3. DriveBase steuert beide Räder gemeinsam. Drei Aufrufe bestimmen danach den Ablauf.
 
-main.py    /    Zeilen 565–570
+main.py    /    Zeilen 663–668
 
 ```python
 step = "Start"
 planned = wait_for_start(sensor)
 step = "Fahrt"
-colors, course_ms, angle = run_course(robot, left_motor, right_motor, sensor)
+colors, course_ms, angle, repeated = run_course(robot, left_motor, right_motor, sensor)
 step = "Abschluss"
-play_finale(colors, course_ms, angle, planned, Phase())
+play_finale(colors, course_ms, angle, repeated, planned, Phase())
 ```
 
-**1   Start**   wait_for_start wartet auf die mittlere Taste. planned ist die Liste aus der freiwilligen Musikprobe. Ohne Probe bleibt sie leer.
+**1   Start**   wait_for_start verlangt zuerst das Loslassen, dann einen neuen Tastendruck. planned ist die Liste aus der freiwilligen Musikprobe. Ohne Probe bleibt sie leer.
 
-**2   Fahrt**   run_course liefert drei Werte zurück. colors enthält die erkannten Farben, course_ms die Kurszeit in Millisekunden und angle den letzten Drehwinkel in Grad oder None ohne Blau.
+**2   Fahrt**   run_course liefert vier Werte. colors enthält die ersten Treffer, course_ms die Zeit in ms und angle den letzten Winkel oder None. repeated meldet zusätzliche Wiederholungen.
 
 **3   Finale**   play_finale vergleicht die Listen, zeigt die Messwerte an und spielt die tatsächlich erkannte Folge. Bei einem Abbruch gelangt das Programm direkt zur Fehlermeldung.
 
 ## So bedient ihr den EV3
 
-| Taste | Reaktion bei «BEREIT 5.0 A4» |
+| Taste | Reaktion bei «BEREIT 5.1 A4» |
 |---|---|
 | Rechts | S3 misst das Blatt zehnmal. Vergleicht Farbname und Trefferzahl. |
 | Links | Pro Tastendruck ein Blatt für die Musikprobe einlesen. Rot kommt zuletzt. |
@@ -42,9 +42,9 @@ Der Farbsensor liefert drei Zahlen für Rot, Grün und Blau. Der Code vergleicht
 
 ## Messwerte zuerst prüfen
 
-read_rgb prüft in den Zeilen 173–182 alle drei Werte. Ausserhalb des Bereichs 0 bis 100 bricht die Fahrt mit «S3 pruefen» ab. Liegen alle gültigen Kanäle unter 30, liefert detect_color_by_rgb den Wert None. Das bedeutet, dass keine Zielfarbe erkannt wurde.
+read_rgb prüft in den Zeilen 177–186 alle drei Werte. Ausserhalb des Bereichs 0 bis 100 bricht die Fahrt mit «S3 pruefen» ab. Liegen alle gültigen Kanäle unter 30, liefert detect_color_by_rgb den Wert None. Das bedeutet, dass keine Zielfarbe erkannt wurde.
 
-main.py    /    Zeilen 192–197
+main.py    /    Zeilen 196–201
 
 ```python
 if 100 * red > 125 * max(green, blue):
@@ -66,7 +66,7 @@ if 100 * blue > 120 * red and 100 * blue > 110 * green:
 
 Die Grünregel verlangt ausdrücklich mehr als 115 % des stärkeren anderen Kanals. Bei Gelb darf Grün höchstens 115 % von Rot erreichen. Darum kann derselbe Messwert nie beide Bedingungen erfüllen.
 
-main.py    /    Zeilen 200–204
+main.py    /    Zeilen 204–208
 
 ```python
 if (red >= MIN_COLOR_VALUE and green >= 25
@@ -82,27 +82,27 @@ Beim Test mit der rechten Taste ordnet das Programm den Mittelwert einer Farbe z
 
 # Wann darf der erste Ton erklingen?
 
-Schon ein möglicher Treffer löst die Bremse aus. Erst nach der Prüfung von Rädern und Farbe darf der EV3 den Treffer speichern.
+Rot löst sofort die Bremse aus. Gelb nach Grün braucht 4 mm Bestätigung. Erst nach der Prüfung von Rädern und Farbe darf der EV3 den Treffer speichern.
 
-main.py    /    Zeilen 481–489
+main.py    /    Zeilen 554–562
 
 ```python
-if color is not None and color != last_sign:
+if color is not None:
     brake(robot, left, right)
     wait_for_standstill(left, right, phase)
     if monitor is not None:
         monitor.check(phase.check(), stopped=True)
+        guard.progress(now, distance)
+        guard.last_time = None
         monitor = None
-    confirmed = confirm_color(sensor, color, phase)
-    if confirmed is None:
-        continue
+    guard.check()
 ```
 
-**Neue Farbe**   last_sign speichert das letzte Schild. Ein bereits bestätigtes Grün löst auf demselben Blatt keine weiteren Stopps aus. Zwischen den vier Blättern braucht es deshalb keine weisse Lücke.
+**Neue Farbe**   signs.last speichert das letzte Schild. Ein bereits bestätigtes Grün löst auf demselben Blatt keine weiteren Stopps aus. Zwischen den vier Blättern braucht es deshalb keine weisse Lücke.
 
 **Bremsen**   brake beendet den Fahrbefehl und bremst beide Motoren einzeln. wait_for_standstill liest danach die Drehzahl und, bei gemeldetem Stillstand, beide Winkel.
 
-main.py    /    Zeilen 293–300
+main.py    /    Zeilen 296–303
 
 ```python
 still = left_motor.speed() == 0 and right_motor.speed() == 0
@@ -119,7 +119,7 @@ phase.pause(POLL_MS)
 
 ## Was passiert an einer Papierkante?
 
-confirm_color prüft die erste Vermutung im Stand mit bis zu drei weiteren Messungen. Zwei passende Werte müssen direkt aufeinanderfolgen. Erst dann kommt die Farbe in die Liste und das Motiv beginnt.
+confirm_color prüft die erste Vermutung im Stand mit bis zu drei weiteren Messungen. Zwei passende Werte müssen direkt aufeinanderfolgen. Zwei Rotwerte haben auch dann Vorrang, wenn zuerst Blau erkannt wurde.
 
 | Nach dem ersten Rotverdacht | Reaktion bei der Bestätigung |
 |---|---|
@@ -132,7 +132,7 @@ Der Stoppbefehl kommt vor der Musik. Wie weit der Roboter mechanisch ausrollt, l
 
 Die Klasse Phase verwaltet eine Uhr und prüft die untere Taste. Erkennt sie einen Abbruch, beendet die Ausnahme StopRun auch eine verschachtelte Folge von Funktionsaufrufen.
 
-main.py    /    Zeilen 67–72
+main.py    /    Zeilen 71–76
 
 ```python
 def check(self):
@@ -155,7 +155,7 @@ phase.pause teilt Wartezeiten in Schritte von höchstens 10 ms. Bleiben beim Kur
 
 ## Wozu dient finally?
 
-main.py    /    Zeilen 225–233
+main.py    /    Zeilen 228–236
 
 ```python
 def play_tone(frequency, duration, phase):
@@ -171,15 +171,15 @@ def play_tone(frequency, duration, phase):
 
 Mit der Dauer −1 startet der Ton und das Programm kann sofort weiterarbeiten. Die Pause übernimmt die Zeitmessung. Der finally-Block schaltet den Ton bei normalem Ende und bei einem Abbruch aus.
 
-main.py    /    Zeilen 518–523
+main.py    /    Zeilen 599–604
 
 ```python
 phase = Phase(COURSE_TIMEOUT, "Kurs: Zeitlimit")
 try:
-    return follow_signs(robot, left, right, sensor, phase)
-finally:
-    # Auch bei Abbruch, Zeitlimit und Geraetefehlern beide Raeder bremsen.
-    brake(robot, left, right)
+    try:
+        return follow_signs(robot, left, right, sensor, phase)
+    finally:
+        brake(robot, left, right)
 ```
 
 Bei einem Fehler oder Abbruch bremst finally beide Räder, bevor main den Grund anzeigt.
@@ -188,7 +188,7 @@ Bei einem Fehler oder Abbruch bremst finally beide Räder, bevor main den Grund 
 
 Bei Blau beginnt die Drehung relativ zur aktuellen Richtung. Das Programm berechnet laufend, wie viele Grad bis zum Ziel fehlen.
 
-main.py    /    Zeilen 436–445
+main.py    /    Zeilen 516–526
 
 ```python
 phase.check()
@@ -199,6 +199,7 @@ if remaining <= 0:
 monitor.check(phase.check(), turn_angle=turned)
 turn_speed = max(18, min(75, remaining * 2))
 phase.check()
+guard.check()
 robot.drive(0, turn_speed)
 phase.pause(POLL_MS)
 ```
@@ -211,7 +212,7 @@ phase.pause(POLL_MS)
 
 ## Wie entsteht das Finale?
 
-main.py    /    Zeilen 356–361
+main.py    /    Zeilen 359–364
 
 ```python
 initials, notes = [], []
@@ -237,17 +238,17 @@ Nur Rot, Grün und Orange stehen als Statuslicht zur Verfügung. Gelb und Blau u
 
 In follow_signs steht die wichtigste Entscheidung der Fahrt. Zu diesem Zeitpunkt hat der EV3 schon gebremst, die Farbe bestätigt und ihr Motiv gespielt.
 
-main.py    /    Zeilen 496–504
+main.py    /    Zeilen 575–583
 
 ```python
 if color == Color.RED:
-    return colors, phase.check(), last_angle
+    return colors, phase.check(), last_angle, repeated
 if color == Color.GREEN:
     speed = NORMAL_SPEED
 elif color == Color.YELLOW:
     speed = SLOW_SPEED
 elif color == Color.BLUE:
-    last_angle = turn_once(robot, left, right, phase)
+    last_angle = turn_once(robot, left, right, phase, guard)
     speed = NORMAL_SPEED
 ```
 
@@ -263,7 +264,7 @@ elif color == Color.BLUE:
 
 ## Warum kann dieselbe Farbe zweimal vorkommen?
 
-last_sign verhindert, dass ein langes Blatt ständig neue Stopps auslöst. Ein anderes bestätigtes Schild oder mindestens 150 ms neutraler Boden geben dieselbe Farbe wieder frei. Die Liste colors merkt sich dagegen jede Farbe nur einmal für das Finale.
+signs.last verhindert, dass ein langes Blatt ständig neue Stopps auslöst. Ein anderes bestätigtes Schild oder mindestens 25 mm neutraler Boden geben dieselbe Farbe wieder frei. Die Liste colors speichert Ersttreffer. Bei Wiederholung weicht die Fahrt von der Probe ab.
 
 | Beispiel | Grün, Gelb, Grün, Rot |
 |---|---|
@@ -277,27 +278,27 @@ Diese Ergebnisse stammen aus dem idealen PC-Modell. Die Kurszeit beginnt nach de
 | Frage | A   Alle vier Farben | B   Rot vor Blau |
 |---|---|---|
 | Blätter | Grün, Gelb, Blau, Rot | Rot, Blau, Grün, Gelb |
-| Erstes Bremsen auf Rot | 11,655 s ab Kursstart | 0,130 s ab Kursstart |
-| Kurszeit | 12,315 s | 0,540 s |
+| Erstes Bremsen auf Rot | 11,645 s ab Kursstart | 0,130 s ab Kursstart |
+| Kurszeit | 12,305 s | 0,540 s |
 | Rechtsdrehung | 360,07° bei Blau | Keine |
 | Finale | GR GE BL RO | Nur RO |
 
 ## Was passiert ohne Rot?
 
-Grün, Gelb und Blau lösen weiterhin ihre Regeln aus. Bei einer Wegschätzung von 1050 mm endet der Kurs nach 14,155 s im Modell. Ohne bestätigtes Rot bleibt das Finale aus. Falls die Wegmeldung ausfällt, begrenzt die Uhr den Kurs auf 20 s.
+Grün, Gelb und Blau lösen weiterhin ihre Regeln aus. Bei einer Wegschätzung von 1050 mm endet der Kurs nach 14,145 s im Modell. Ohne bestätigtes Rot bleibt das Finale aus. CourseGuard vergleicht Weg und Radwinkel. Bei mehr als 12 mm Widerspruch bricht der EV3 ab.
 
 ## Was können wir im Code zeigen?
 
-**Kreativität · 15 Punkte**   Zeigt score und rehearse ab Zeile 354. Tauscht Grün und Blau. Der erste Ton wechselt von 1047 auf 262 Hz. Die gespeicherte Probe beeinflusst die Verkehrsregeln nicht.
+**Kreativität · 15 Punkte**   Zeigt score und rehearse ab Zeile 357. Tauscht Grün und Blau. Der erste Ton wechselt von 1047 auf 262 Hz. Die gespeicherte Probe beeinflusst die Verkehrsregeln nicht.
 
-**Kernfunktion und Stopp · 15 Punkte**   Zeigt ab Zeile 481 den Bremsbefehl und ab Zeile 496 die Regeln. Die untere Taste löst in Phase.check einen Abbruch aus. Zeile 521 sichert das Bremsen ab.
+**Kernfunktion und Stopp · 15 Punkte**   Zeigt ab Zeile 555 den Bremsbefehl und ab Zeile 575 die Regeln. Die untere Taste löst in Phase.check einen Abbruch aus. Zeile 603 sichert das Bremsen ab.
 
 **Zwei Testfälle · 10 Punkte**   Vergleicht die beiden Fahrten oben. Begründet, warum das blaue Blatt hinter Rot im zweiten Test keinen Einfluss hat.
 
-**Verständlichkeit · 10 Punkte**   Beginnt in main ab Zeile 554. Erklärt den Unterschied zwischen der letzten erkannten Farbe last_sign und der Liste colors.
+**Verständlichkeit · 10 Punkte**   Beginnt in main ab Zeile 652. Erklärt den Unterschied zwischen der letzten erkannten Farbe signs.last und der Liste colors.
 
 ## Was habt ihr selbst verbessert?
 
 Nennt je eine echte Beobachtung, eine Änderung und das Resultat der Kontrollfahrt. Prüft besonders die Ausrichtung nach Blau und den Bremsweg auf Rot. Die Seiten 4–6 der Prozessdokumentation enthalten die Messfelder.
 
-Grundlage sind main.py 5.0 A4 und die Protokolle in 3_Tests. Diese Erklärung entstand mit KI-Unterstützung.
+Grundlage sind main.py 5.1 A4 und die Protokolle in 3_Tests. Diese Erklärung entstand mit KI-Unterstützung.

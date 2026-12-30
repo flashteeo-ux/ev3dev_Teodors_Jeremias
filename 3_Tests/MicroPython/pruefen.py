@@ -1,6 +1,9 @@
 """Nur auf dem Computer im Ordner EV3/3_Tests/MicroPython starten."""
 import sys
 import radmodell
+if not __debug__:
+    raise SystemExit("Tests ohne -O starten")
+count = 0
 
 # Der eigenstaendige Prozess benutzt das PC-Modell statt der EV3-Geraete.
 if 'pybricks' in sys.modules:
@@ -16,10 +19,12 @@ full = (1, 2, 3, 4)
 
 
 def run(*args, **kwargs):
+    global count
     ev3.setup(*args, **kwargs)
     program.main()
     assert 'FEHLER' not in ev3.lines, ev3.lines
     assert not ev3.active and not ev3.sound and not ev3.overlap
+    count += 1
     if ev3.starts:
         assert all(wheel.braked for wheel in ev3.wheels.values())
 
@@ -31,7 +36,7 @@ for width in (210, 297):
         assert ev3.notes[-4:] == [1047, 659, 262, 784]
         assert abs(ev3.heading()-360) < 2 and not ev3.moving()
         print(width, 'mm |', deceleration, 'Grad/s^2 | Weg ab Rotkante in mm',
-              '%.2f' % (ev3.distance() - 20 - 3*width),
+              '%.2f' % (ev3.x - 20 - 3*width),
               '| Modellwinkel', '%.2f' % ev3.heading())
 
 run((1, 2, 3))
@@ -39,6 +44,7 @@ assert 'Weglimit ohne Rot' in ev3.lines and abs(ev3.heading()-360) < 2
 assert ev3.stop_at is not None and not 'STOPP ROT' in ev3.lines
 run((4,))
 assert 'Farben: 1/4' in ev3.lines and 'Fehlt: GR GE BL' in ev3.lines
+assert ev3.notes == [550, 523, 659, 784, 784] and ev3.starts == 1
 run((3, 2, 1, 4))
 assert 'BL GE GR RO' in ev3.lines and ev3.notes[-4:] == [262, 659, 1047, 784]
 run(full, cancel=3100)
@@ -60,4 +66,7 @@ for fault in ('stuck', 'jump'):
     run(full, angle_fault=fault)
     assert 'Winkel pruefen' in ev3.lines and 'STOPP ROT' not in ev3.lines
     assert 0 < ev3.heading() < 30
-print("17 Modellfaelle bestanden.")
+run(full, width=297, drag=0.96)
+assert "STOPP ROT" not in ev3.lines and "Weglimit ohne Rot" in ev3.lines, ev3.lines
+assert abs(ev3.y) > 105
+print(count, "Modellfaelle bestanden.")

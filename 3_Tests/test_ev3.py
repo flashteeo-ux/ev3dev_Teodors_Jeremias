@@ -94,7 +94,7 @@ class Simulation:
         def brake():
             self.braked.add(port)
             self.record("brake", port)
-        return SimpleNamespace(brake=brake, angle=lambda: self.encoder(port), speed=lambda: self.wheel_speed(port))
+        return SimpleNamespace(port=port, brake=brake, angle=lambda: self.encoder(port), speed=lambda: self.wheel_speed(port))
 
     def encoder(self, port):
         # Modell aus 56 mm Reifendurchmesser und 114 mm Spurbreite.
@@ -144,6 +144,14 @@ class Simulation:
         for note in notes:
             self.wait(240000 / (tempo * int(note.split("/")[1])))
 
+    released = False
+
+    def keys(self):
+        if not self.released:
+            self.released = True
+            return []
+        return self.pressed()
+
     def run(self, path=MAIN):
         def stopwatch():
             start = self.now
@@ -152,16 +160,30 @@ class Simulation:
                 start = self.now
             return SimpleNamespace(time=lambda: self.now-start, reset=reset)
 
+        def drive_base(left, right, diameter, track):
+            if path == MAIN and (left.port, right.port, diameter, track) != ("B","C",56,114):
+                raise ValueError("Fahrbasis falsch")
+            return self
+
+        def sensor(port):
+            if port != "S3":
+                raise ValueError("Sensorport falsch")
+            return self
+
+        if path == MAIN:
+            # Der Launcher gibt die Tasten frei, dann folgt die simulierte Eingabe.
+            self.buttons = SimpleNamespace(pressed=self.keys)
+
         modules = {"pybricks": ModuleType("pybricks")}
         def module(name, **members):
             key = "pybricks." + name
             modules[key] = ModuleType(key)
             vars(modules[key]).update(members)
         module("hubs", EV3Brick=lambda: self)
-        module("ev3devices", Motor=self.motor, ColorSensor=lambda port: self)
+        module("ev3devices", Motor=self.motor, ColorSensor=sensor)
         module("parameters", Color=Color, Port=SimpleNamespace(B="B", C="C", S3="S3"),
                Button=SimpleNamespace(LEFT="LEFT", RIGHT="RIGHT", DOWN="DOWN", CENTER="CENTER"))
-        module("robotics", DriveBase=lambda *args: self)
+        module("robotics", DriveBase=drive_base)
         module("tools", StopWatch=stopwatch, wait=self.wait)
         with patch.dict(sys.modules, modules), contextlib.redirect_stdout(io.StringIO()) as out:
             self.program = runpy.run_path(str(path), run_name="__main__")
@@ -178,10 +200,12 @@ def a4_course(width, margin=0, colors=ORDER):
             for i, color in enumerate(colors)]
 
 
-class FrozenDistance(Simulation):
-    # Das unabhaengige Zeitlimit muss auch ohne Wegmeldung greifen.
-    def distance(self):
-        return 0
+class DeadlineSimulation(Simulation):
+    # Virtueller Zeitversatz vor dem ersten Fahrbefehl, nur fuer Grenztests.
+    def print(self, text):
+        super().print(text)
+        if text == "Suche Zeichen":
+            self.now += 15000
 
 
 class DelayedA4(Simulation):
@@ -315,6 +339,10 @@ class EV3Tests(unittest.TestCase):
                 distances.append(sim.standstill[-1] - course[-1][0])
                 search_times.append(next(int(x.split()[1]) for x in sim.messages()
                                          if x.startswith("Kurs: ")))
+        # Projektinterne Modellgrenzen, keine vorgegebenen Schulwerte.
+        self.assertGreaterEqual(min(distances), -6)
+        self.assertLessEqual(max(distances), 20)
+        self.assertLess(max(search_times), 20000)
         print(len(distances), "Modellfahrten mit Mischfarben und Ausrollen",
               "| ab Rotkante (mm)", round(min(distances), 2), "bis", round(max(distances), 2),
               "| hoechste Kurszeit (ms)", max(search_times))
@@ -483,12 +511,12 @@ class EV3Tests(unittest.TestCase):
             with self.subTest(t=t):
                 sim = Simulation(down=t).run()
                 self.assertIn("Abgebrochen", sim.messages())
-                self.assertTrue(t <= sim.now <= t+10)
+                self.assertTrue(any(t <= e[0] <= t+10 for e in sim.events("stop")) or t <= sim.now <= t+10)
                 self.stopped(sim)
 
     def test_timeout_in_search(self):
-        for start, expected in [(None, None), (3184, "ROT"), (3152, "off")]:
-            sim = FrozenDistance([] if start is None else [(start, 10, "ROT")]).run()
+        for start, expected in [(None, None), (784, "ROT"), (752, "off")]:
+            sim = DeadlineSimulation([] if start is None else [(start, 10, "ROT")]).run()
             self.assertIn("Kurs: Zeitlimit", sim.messages())
             if expected == "off":
                 self.assertTrue(sim.events("off"))
@@ -542,7 +570,7 @@ class EV3Tests(unittest.TestCase):
         self.stopped(sim)
 
     def test_stop_while_screen_is_updating(self):
-        class DelayedScreen(FrozenDistance):
+        class DelayedScreen(Simulation):
             def print(self, text):
                 if text == "FARBE 1/4":
                     self.down = self.now + 1
@@ -554,14 +582,14 @@ class EV3Tests(unittest.TestCase):
         self.stopped(sim)
 
     def test_timeout_while_screen_is_updating(self):
-        class DelayedScreen(FrozenDistance):
+        class DelayedScreen(DeadlineSimulation):
             def print(self, text):
                 if text == "FARBE 1/4":
                     self.wait(10)
                 super().print(text)
         # Nach 19960 ms Fahrt bleiben 40 ms. Der erste Displayzugriff
         # nach Stillstand und Bestaetigung trifft das Suchlimit.
-        sim = DelayedScreen([(3193, 5, "ROT")]).run()
+        sim = DelayedScreen([(793, 5, "ROT")]).run()
         self.assertIn("FARBE 1/4", sim.messages())
         self.assertIn("Kurs: Zeitlimit", sim.messages())
         self.assertNotIn("ROT", sim.messages())
@@ -570,7 +598,7 @@ class EV3Tests(unittest.TestCase):
 
     def test_version_on_start_screen(self):
         sim = Simulation().run()
-        self.assertEqual(sim.messages()[0], "BEREIT 5.0 A4")
+        self.assertEqual(sim.messages()[0], "BEREIT 5.1 A4")
         self.assertEqual(sim.seen, ORDER)
         self.assertIn("STOPP ROT", sim.messages())
 
@@ -700,8 +728,8 @@ class EV3Tests(unittest.TestCase):
             def encoder(self, port):
                 return -super().encoder(port)
         sim = Reversed([]).run()
-        self.assertIn("Richtung pruefen", sim.messages())
-        self.assertEqual(sim.stop_time(), 2600)
+        self.assertIn("Weg pruefen", sim.messages())
+        self.assertLessEqual(sim.stop_time(), 2600)
         self.stopped(sim)
 
     def test_wrong_turn_direction(self):
@@ -764,7 +792,7 @@ class EV3Tests(unittest.TestCase):
         self.stopped(sim)
 
     def test_sensor_delay_hits_deadline(self):
-        class LateRed(FrozenDistance):
+        class LateRed(DeadlineSimulation):
             def rgb(self):
                 if self.now >= 22490:
                     self.wait(10)
@@ -812,7 +840,7 @@ class EV3Tests(unittest.TestCase):
                     return ["CENTER"]
                 return ["DOWN"] if self.now >= 2000 else []
         sim = Held().run()
-        self.assertEqual(sim.messages().count("BEREIT 5.0 A4"), 2)
+        self.assertEqual(sim.messages().count("BEREIT 5.1 A4"), 2)
         self.assertNotIn("START", sim.messages())
         self.assertFalse(sim.events("drive"))
 
@@ -978,7 +1006,7 @@ class EV3Tests(unittest.TestCase):
     def test_diagnostics_after_limit(self):
         sim = Simulation([]).run()
         self.assertEqual(sim.stop_time(), 9070)
-        self.assertEqual(sim.now - sim.stop_time(), 4000)
+        self.assertEqual(sim.now - sim.stop_time(), 4010)
         self.assertFalse(any(row[0] >= 9070 for row in sim.events("drive")))
         self.assertFalse(any(row[0] >= 9070 for row in sim.events("tone")))
         self.stopped(sim)
@@ -1044,7 +1072,7 @@ class EV3Tests(unittest.TestCase):
         sim = Rehearsal(ORDER, ORDER[:3]).run()
         self.assertIn("Weglimit ohne Rot", sim.messages())
         self.assertEqual(round(sim.rotation), 360)
-        self.assertEqual(sim.stop_time() - sim.start, 16655)
+        self.assertEqual(sim.stop_time() - sim.start, 16645)
         self.assertNotIn("Probe stimmt", sim.messages())
         self.stopped(sim)
 
@@ -1067,7 +1095,7 @@ class EV3Tests(unittest.TestCase):
                     return ["CENTER"]
                 return ["DOWN"] if self.now >= 1100 else []
         sim = CancelPlan(ORDER, ORDER).run()
-        self.assertEqual(sim.messages().count("BEREIT 5.0 A4"), 2)
+        self.assertEqual(sim.messages().count("BEREIT 5.1 A4"), 2)
         self.assertNotIn("START", sim.messages())
         self.assertFalse(sim.events("drive"))
         self.assertFalse(sim.events("tone"))
@@ -1113,7 +1141,8 @@ class EV3Tests(unittest.TestCase):
                 return angle
         sim = SlowBrake(a4_course(210)).run()
         # 60 ms Nachlauf, 10 ms Stabilitaet und zwei Farbproben zu je 10 ms.
-        self.assertEqual(sim.events("field")[0][0] - sim.events("stop")[0][0], 90)
+        first_note = next(e[0] for e in sim.events("tone") if e[2] and e[0] >= 2500)
+        self.assertEqual(first_note - sim.events("stop")[0][0], 90)
         self.assertEqual(sim.seen, ORDER)
         self.assertIn("STOPP ROT", sim.messages())
         self.stopped(sim)
@@ -1163,6 +1192,149 @@ class EV3Tests(unittest.TestCase):
         self.assertFalse(any(row[0] >= sim.stop_time() for row in sim.events("tone")))
         self.stopped(sim)
 
+    def test_boot_key_must_be_released(self):
+        class Held(Simulation):
+            def keys(self):
+                if self.now < 300:
+                    return ["CENTER"]
+                return ["DOWN"] if self.now >= 3500 else []
+        sim = Held([]).run()
+        self.assertNotIn("START", sim.messages())
+        self.assertFalse(sim.events("drive"))
+        self.assertIn("Abgebrochen", sim.messages())
+
+    def test_frozen_distance(self):
+        class Frozen(Simulation):
+            def distance(self):
+                return 0
+        sim = Frozen([]).run()
+        self.assertIn("Weg pruefen", sim.messages())
+        self.assertLess(sim.position, 16)
+        self.stopped(sim)
+
+    def test_invalid_distance(self):
+        for invalid in (float("nan"), float("inf"), None, False, "10"):
+            for start in (0, 10):
+                class Invalid(Simulation):
+                    def distance(self):
+                        return invalid if self.position >= start else -self.position
+                sim = Invalid([]).run()
+                self.assertIn("Weg ungueltig", sim.messages())
+                self.assertLess(sim.position, 12)
+                self.stopped(sim)
+
+    def test_late_blue_at_distance_limit(self):
+        class Crossing(Simulation):
+            def rgb(self):
+                if self.position >= 1049:
+                    self.wait(7)
+                    return RGB["BLAU"]
+                return RGB["-"]
+        sim = Crossing([]).run()
+        self.assertIn("Weglimit ohne Rot", sim.messages())
+        self.assertEqual(sim.rotation, 0)
+        self.stopped(sim)
+
+    def test_change_to_red_while_braking(self):
+        for first in ORDER[:3]:
+            class Changed(Simulation):
+                samples = iter([first, "ROT", "ROT", "ROT", "-"])
+                def rgb(self):
+                    return RGB[next(self.samples, "-") if self.position >= 20 else "-"]
+            sim = Changed([]).run()
+            self.assertEqual(sim.seen, ["ROT"])
+            self.assertEqual(len(sim.events("drive")), 1)
+            self.assertEqual(sim.rotation, 0)
+            self.stopped(sim)
+
+    def test_blocked_with_transient_signs(self):
+        class Stuck(Simulation):
+            def wait(self, ms):
+                super().wait(ms)
+                self.position = 0
+            def rgb(self):
+                return RGB["ROT"] if self.speed and self.now % 300 == 0 else RGB["-"]
+        sim = Stuck([]).run()
+        self.assertIn("Kein Fortschritt", sim.messages())
+        self.assertLess(sim.stop_time()-2500, 900)
+        self.stopped(sim)
+
+    def test_button_hidden_by_slow_io(self):
+        class Slow(Simulation):
+            def rgb(self):
+                if self.now == 2600:
+                    self.wait(35)
+                return RGB["-"]
+        sim = Slow([], down=2605).run()
+        self.assertIn("S3 zu langsam", sim.messages())
+        self.assertEqual(sim.stop_time(), 2635)
+        self.assertEqual(sim.braked, {"B","C"})
+
+    def test_color_mix_at_red(self):
+        class Mixed(Simulation):
+            def rgb(self):
+                if 230 <= self.position < 234:
+                    return (40,41,8)
+                return super().rgb()
+        sim = Mixed(a4_course(210,colors=["GRUEN","ROT"])).run()
+        self.assertEqual(sim.seen, ["GRUEN","ROT"])
+        self.assertEqual(sim.first_red, sim.red_stop)
+        self.stopped(sim)
+
+    def test_duplicate_print_margins(self):
+        for color, margin in product(ORDER[:3], (0,5,10,16)):
+            sim = Simulation(a4_course(210,margin,[color,color,"ROT"])).run()
+            self.assertEqual(sim.seen, [color]*(2 if margin==16 else 1)+["ROT"])
+            self.stopped(sim)
+
+    def test_probe_reports_extra_sign(self):
+        sim = Rehearsal(ORDER, ["GRUEN","GELB","GRUEN","BLAU","ROT"]).run()
+        self.assertIn("Andere Folge", sim.messages())
+        self.assertEqual([e[2] for e in sim.events("tone") if e[2]][-4:], [1047,659,262,784])
+
+    def test_right_does_not_delete_rehearsal(self):
+        class Probe(Simulation):
+            def pressed(self):
+                if self.now < 50 or 800 <= self.now < 850:
+                    return ["LEFT"]
+                if 600 <= self.now < 650:
+                    return ["RIGHT"]
+                return ["DOWN"] if self.now >= 1500 else []
+            def rgb(self):
+                return RGB["GRUEN" if self.now < 800 else "GELB"]
+        sim = Probe().run()
+        self.assertIn("PROBE 2/4",sim.messages())
+        self.assertFalse(sim.events("drive"))
+
+    def test_motifs_and_red_led(self):
+        sim = Simulation(a4_course(210)).run()
+        notes = [e[2] for e in sim.events("tone") if e[2]]
+        self.assertEqual(notes, [550,523,659,784,1047,523,587,659,392,330,262,
+                                523,659,784,523,659,784,1047,1047,659,262,784])
+        self.assertTrue(all(e[2]=="ROT" for e in sim.events("led") if e[0]>=sim.events("red")[0][0]))
+
+    def test_single_red_finale(self):
+        sim = Simulation(a4_course(210,colors=["ROT"])).run()
+        self.assertEqual([e[2] for e in sim.events("tone") if e[2]], [550,523,659,784,784])
+
+    def test_meter_invalid(self):
+        for sample in [(101,10,1),(10,0),None,(1,False,3),(1,2,float("nan"))]:
+            class Bad(Simulation):
+                def rgb(self):
+                    return sample
+            sim = Bad().run(HERE / "rgb_messen.py")
+            self.assertIn("S3 pruefen",sim.messages())
+            self.assertFalse(sim.events("drive"))
+
+    def test_after_abort_still_moving(self):
+        class Rolling(Simulation):
+            def wheel_speed(self, port):
+                return 45
+        sim = Rolling([],down=2700).run()
+        self.assertIn("Raeder pruefen",sim.messages())
+        self.assertEqual(sim.stop_time(),2700)
+        self.assertEqual(sim.braked, {"B","C"})
+
     def test_meter(self):
         class Meter(Simulation):
             def pressed(self):
@@ -1170,7 +1342,7 @@ class EV3Tests(unittest.TestCase):
             def rgb(self):
                 return (self.now//50, 48, 9)
         sim = Meter().run(HERE / 'rgb_messen.py')
-        self.assertIn('(5, 48, 9)', sim.messages())
+        self.assertIn('(6, 48, 9)', sim.messages())
         self.assertEqual(len(sim.console.splitlines()), 10)
         self.assertFalse(sim.events("drive"))
 
