@@ -598,7 +598,7 @@ class EV3Tests(unittest.TestCase):
 
     def test_version_on_start_screen(self):
         sim = Simulation().run()
-        self.assertEqual(sim.messages()[0], "BEREIT 5.1 A4")
+        self.assertEqual(sim.messages()[0], "BEREIT 5.2 A4")
         self.assertEqual(sim.seen, ORDER)
         self.assertIn("STOPP ROT", sim.messages())
 
@@ -769,7 +769,9 @@ class EV3Tests(unittest.TestCase):
             sim = Glitch([]).run()
             self.assertFalse(sim.seen)
             self.assertEqual(sim.rotation, 0)
-            self.assertIn("Weglimit ohne Rot", sim.messages())
+            # Bei erneutem Rot im Stand jetzt sicher abbrechen, ohne Finale.
+            self.assertIn("Rot unklar", sim.messages())
+            self.assertEqual(len(sim.events("drive")),1)
             self.stopped(sim)
 
     def test_one_bad_sample_during_confirmation(self):
@@ -840,7 +842,7 @@ class EV3Tests(unittest.TestCase):
                     return ["CENTER"]
                 return ["DOWN"] if self.now >= 2000 else []
         sim = Held().run()
-        self.assertEqual(sim.messages().count("BEREIT 5.1 A4"), 2)
+        self.assertEqual(sim.messages().count("BEREIT 5.2 A4"), 2)
         self.assertNotIn("START", sim.messages())
         self.assertFalse(sim.events("drive"))
 
@@ -1095,7 +1097,7 @@ class EV3Tests(unittest.TestCase):
                     return ["CENTER"]
                 return ["DOWN"] if self.now >= 1100 else []
         sim = CancelPlan(ORDER, ORDER).run()
-        self.assertEqual(sim.messages().count("BEREIT 5.1 A4"), 2)
+        self.assertEqual(sim.messages().count("BEREIT 5.2 A4"), 2)
         self.assertNotIn("START", sim.messages())
         self.assertFalse(sim.events("drive"))
         self.assertFalse(sim.events("tone"))
@@ -1316,6 +1318,125 @@ class EV3Tests(unittest.TestCase):
     def test_single_red_finale(self):
         sim = Simulation(a4_course(210,colors=["ROT"])).run()
         self.assertEqual([e[2] for e in sim.events("tone") if e[2]], [550,523,659,784,784])
+
+    def test_red_confirmation_matrix(self):
+        # Alle 500 Kombinationen aus erstem Treffer und drei Standmessungen.
+        from itertools import product
+        sim = Simulation([]).run()
+        confirm = sim.program['confirm_color']
+        class PhaseStub:
+            def check(self):
+                pass
+            def pause(self, ms):
+                pass
+        for first in ORDER:
+            for seq in product(ORDER + ['-'], repeat=3):
+                samples = iter(seq)
+                sensor = SimpleNamespace(rgb=lambda: RGB[next(samples)])
+                used = seq[:2] if seq[0] == seq[1] and seq[0] in (first, "ROT") else seq
+                with self.subTest(first=first, seq=seq):
+                    if 'ROT' in used and ('ROT', 'ROT') not in list(zip(used, used[1:])):
+                        with self.assertRaisesRegex(sim.program['StopRun'], 'Rot unklar'):
+                            confirm(sensor, first, PhaseStub())
+                    else:
+                        match = next((x for x,y in zip(used, used[1:]) if x==y and x in (first,'ROT')),None)
+                        expected = (match, RGB[match]) if match else (None,None)
+                        self.assertEqual(confirm(sensor, first, PhaseStub()),expected)
+
+    def test_red_conflict_blocks_turn(self):
+        class Conflict(Simulation):
+            def rgb(self):
+                if self.position < 15:
+                    return RGB['-']
+                return RGB[next(self.seq, '-')]
+        for sequence in [('BLAU','ROT','BLAU','BLAU'),('ROT','ROT','-','ROT')]:
+            sim = Conflict([])
+            sim.seq = iter(sequence)
+            sim.run()
+            self.assertIn("Rot unklar",sim.messages())
+            self.assertFalse(sim.seen)
+            self.assertEqual(len(sim.events("drive")),1)
+            self.assertEqual(sim.rotation,0)
+            self.stopped(sim)
+
+    def test_short_reverse_segments(self):
+        class Reverse(Simulation):
+            def drive(self, speed, rate):
+                super().drive(-speed,rate)
+            def rgb(self):
+                return RGB['GRUEN' if self.speed else '-']
+        sim = Reverse([]).run()
+        self.assertIn("Richtung pruefen",sim.messages())
+        self.assertGreater(sim.position,-11)
+        self.assertGreater(len(sim.events('drive')),1)
+        self.stopped(sim)
+
+    def test_backtracking_after_progress(self):
+        class RollBack(Simulation):
+            def wait(self, ms):
+                super().wait(ms)
+                if self.speed and self.now >= 3000:
+                    self.position -= 0.32 * ms
+        sim = RollBack([]).run()
+        self.assertIn("Richtung pruefen",sim.messages())
+        self.assertGreater(sim.position,66)
+        self.stopped(sim)
+
+    def test_preflight_latency_warning(self):
+        for delay in (14,15,24):
+            class Lag(Simulation):
+                calls = 0
+                def pressed(self):
+                    return ["RIGHT"] if self.now < 650 else ["DOWN"]
+                def rgb(self):
+                    self.calls += 1
+                    if self.calls == 4:
+                        self.wait(delay)
+                    return RGB['GRUEN']
+            sim = Lag().run()
+            self.assertIn(('Langsam ' if delay >= 15 else 'Max ') + str(delay)+' ms',sim.messages())
+            self.assertEqual(sim.events('led')[-2][2], 'ORANGE' if delay >= 15 else 'GRUEN')
+            self.assertEqual(sim.calls,10)
+            self.assertFalse(sim.events('drive'))
+
+    def test_preflight_resets_maximum(self):
+        class Twice(Simulation):
+            def pressed(self):
+                if self.now >= 1200:
+                    return ["DOWN"]
+                return ["RIGHT"] if self.now < 100 or 600 <= self.now < 700 else []
+            def rgb(self):
+                self.wait(18 if self.now < 100 else 2)
+                return RGB["GELB"]
+        sim = Twice().run()
+        self.assertIn("Langsam 18 ms",sim.messages())
+        self.assertIn("Max 2 ms",sim.messages())
+        self.assertFalse(sim.events("drive"))
+
+    def test_two_keys_do_not_start(self):
+        class Chord(Simulation):
+            def pressed(self):
+                return ["CENTER","UP"] if self.now < 3000 else ["DOWN"]
+        sim = Chord().run()
+        self.assertNotIn('START',sim.messages())
+        self.assertFalse(sim.events("drive"))
+
+    def test_rgb_timeout_boundary(self):
+        for delay in (14,15,16):
+            class Lag(Simulation):
+                def rgb(self):
+                    if self.speed and self.now == 2510:
+                        self.wait(10)
+                        self.wait(delay-10)
+                    return super().rgb()
+            sim = Lag(a4_course(210)).run()
+            if delay < 15:
+                self.assertEqual(sim.seen, ORDER)
+            else:
+                self.assertIn("S3 zu langsam",sim.messages())
+                self.assertEqual(sim.stop_time(),2510+delay)
+                self.assertFalse(sim.seen)
+            self.stopped(sim)
 
     def test_meter_invalid(self):
         for sample in [(101,10,1),(10,0),None,(1,False,3),(1,2,float("nan"))]:

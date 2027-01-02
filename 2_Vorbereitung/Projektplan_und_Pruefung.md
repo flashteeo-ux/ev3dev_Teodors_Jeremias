@@ -1,6 +1,6 @@
 # Was zählt für die 50 Punkte?
 
-Teodors Babins und Jeremias Bienz  ·  Farbpartitur 5.1
+Teodors Babins und Jeremias Bienz  ·  Farbpartitur 5.2
 
 Das aktuelle Blatt «EV3 Projektablauf und Bewertung» nennt die endgültige Python-Datei für Moodle in Doppellektion 4. Die Note ergibt sich vollständig aus dem Code. Die ältere Kursunterlage enthält zusätzliche Dokumentationsvorgaben. Die Unterlagen liegen deshalb separat bereit.
 
@@ -17,7 +17,7 @@ Das aktuelle Blatt «EV3 Projektablauf und Bewertung» nennt die endgültige Pyt
 
 **Strecke**   Vier matte A4-Blätter quer ohne Überlappung aneinanderlegen. Von unten fixieren. Für die Fahrt 2 m ebenen Boden freihalten, auch seitlich Platz zum Drehen lassen. Keine Tischkante. S3 startet mittig 2 cm vor Grün.
 
-**Start**   main.py mit Pybricks EV3 MicroPython ausführen. Bei «BEREIT 5.1 A4» rechts jedes Blatt und den Boden testen. Mitte führt zum Menü zurück. Sensor wieder am Start ausrichten. Tasten loslassen und mit Mitte starten.
+**Start**   main.py mit Pybricks EV3 MicroPython ausführen. Bei «BEREIT 5.2 A4» rechts jedes Blatt und den Boden testen. Mitte führt zum Menü zurück. Sensor wieder am Start ausrichten. Tasten loslassen und mit Mitte starten.
 
 Drei Läufe und zwei Beleuchtungen testen. Prüfen, ob nach Blau noch die rote Fläche getroffen wird. Den Stecker der Motoren und den Ladezustand prüfen. Das Protokoll auf den Seiten 4–6 ergänzen. Änderungen vor der Abgabe erneut testen.
 

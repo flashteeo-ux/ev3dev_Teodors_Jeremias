@@ -15,7 +15,7 @@ a{color:#006864}header a{letter-spacing:0}
 #plantext{color:#285563;font-size:16px;margin-top:14px}#audioproblem{color:#9c3e00}#match{display:block;font-size:19px}nav{gap:9px}nav button{padding:10px 12px;font-size:16px}
 </style>
 <main>
-<header id="top"><span>EV3 &nbsp; / &nbsp; FARBPARTITUR</span><span>PC-MODELL &nbsp; 5.1</span><a href="#lab">Eigene Messwerte auswerten ↓</a></header>
+<header id="top"><span>EV3 &nbsp; / &nbsp; FARBPARTITUR</span><span>PC-MODELL &nbsp; 5.2</span><a href="#lab">Eigene Messwerte auswerten ↓</a></header>
 <h1>Wie endet die Fahrt?</h1>
 <p>Wählt für jedes Blatt eine Farbe. Welche Farben meldet der EV3, wann dreht er sich und welche Melodie hört ihr am Schluss?</p>
 <small>Rückwärtsfahrt von links nach rechts · S3 startet 2 cm vor Blatt 1</small>
@@ -31,7 +31,7 @@ a{color:#006864}header a{letter-spacing:0}
 <p>Erklärt euch die Antwort gegenseitig und öffnet dann die Frage zum Vergleichen.</p>
 <details><summary>Weshalb ist der Weg bis Rot nur 65 cm lang?</summary><p>Im Querformat liegen je 21 cm in Fahrtrichtung. Bis zur ersten roten Kante sind es 2 cm Anlauf und drei Blattbreiten. Alle vier Blätter zusammen sind 84 cm lang. Grün gibt 16 cm/s frei. Ab Gelb gelten 10 cm/s. Blau löst eine volle Rechtsdrehung und danach wieder 16 cm/s aus.</p></details>
 <details><summary>Was verhindert, dass der EV3 beim Spielen weiterfährt?</summary><p><code>brake</code> beendet den Fahrbefehl und bremst beide Motoren. <code>wait_for_standstill</code> verlangt zweimal hintereinander 0°/s an beiden Rädern und unveränderte Radwinkel. Erst dann prüft <code>confirm_color</code> die Farbe erneut. Bei fehlendem Stillstand bricht das Programm nach 500 ms ab.</p></details>
-<details><summary>Wie erkennt der EV3 zwei falsche Rotwerte?</summary><p>Beim ersten Rotwert bremst er. Auch beim Bremsen auf eine andere Farbe haben zwei Rotwerte in Folge Vorrang. Von bis zu drei Messungen im Stand müssen zwei direkt nacheinander Rot ergeben. Auf neutralem Boden reicht ein weiterer einzelner roter Wert deshalb nicht. Bei einer dauerhaft falsch erkannten Farbe hilft nur die Prüfung der Ausdrucke am Sensor.</p></details>
+<details><summary>Wann stoppt der EV3 mit «Rot unklar»?</summary><p>Beim ersten Rotwert bremst er. Auch beim Bremsen auf eine andere Farbe haben zwei Rotwerte in Folge Vorrang. Von bis zu drei Messungen im Stand müssen zwei direkt nacheinander Rot ergeben. Erscheint im Stand Rot ohne Bestätigung, bleibt er mit «Rot unklar» stehen. Das Finale entfällt. Bei einer dauerhaft falsch erkannten Farbe hilft nur die Prüfung der Ausdrucke am Sensor.</p></details>
 <details><summary>Wieso zählt (40, 46, 8) als Gelb und (40, 47, 8) als Grün?</summary><p>Die Grünregel verlangt mehr als 115 % des stärkeren anderen Kanals. 115 % von 40 sind 46. Erst 47 überschreitet diese Grenze. Bei 46 greift hier die Gelbregel, denn Rot und Grün liegen nahe beieinander und Blau ist schwach.</p></details>
 <details><summary>Wie wird aus den Radbewegungen eine volle Drehung?</summary><p>Die Räder laufen gegeneinander. Bei 114 mm Spurweite fährt jedes Rad für eine Runde etwa 358 mm. Mit 56 mm Durchmesser sind das rund 2,04 Radumdrehungen. <code>turn_once</code> vergleicht die Winkeländerung mit 360°. Schlupf kann die echte Drehung verändern.</p></details>
 <details><summary>Was passiert beim Abbruch mitten in einem Ton?</summary><p>Der Lautsprecher startet den Ton ohne blockierende Wartezeit. <code>Phase.pause</code> prüft in Abschnitten von höchstens 10 ms die untere Taste und das Zeitlimit. Die <code>finally</code>-Blöcke beenden den Ton und sichern während der Fahrt beide Motoren ab. Gerätezugriffe können die Reaktion verzögern.</p></details>
@@ -42,6 +42,15 @@ a{color:#006864}header a{letter-spacing:0}
 <section id="lab">
 <h2>Eigene Messwerte auswerten</h2>
 <p>Diese Rechenhilfe gehört zu Seite 6 der Prozessdokumentation. Sie speichert und überträgt keine Daten. Tragt eure Ergebnisse vor dem Schliessen ins Messblatt ein.</p>
+<h3>Welche Farbe erkennt S3?</h3>
+<p>Tragt die drei Reflexionswerte in Prozent ein. Probiert zuerst 40, 46 und 8. Erhöht dann Grün auf 47. Was ändert sich?</p>
+<div class="values">
+<label><span>Rot</span><input id="redValue" inputmode="decimal" autocomplete="off"></label>
+<label><span>Grün</span><input id="greenValue" inputmode="decimal" autocomplete="off"></label>
+<label><span>Blau</span><input id="blueValue" inputmode="decimal" autocomplete="off"></label>
+</div>
+<output id="detected" for="redValue greenValue blueValue"></output>
+<small>Die Rechnung gilt für eine einzelne Messung. Der EV3 zeigt gerundete Werte an und entscheidet mit den Rohdaten. Im Stand prüft er die Farbe nochmals.</small>
 <h3>Drehwinkel am Boden</h3>
 <p>Die gesamte Drehung anhand des Videos und der Markierung ablesen. Nach einer vollen Runde und weiteren 5° tragt ihr 365 ein. Die Anzeige auf dem EV3 ist eine Schätzung.</p>
 <div class="values">
@@ -119,7 +128,20 @@ function readNumber(id){
  return /^\d+(?:\.\d+)?$/.test(raw)&&Number.isFinite(x)?x:NaN;
 }
 function fmt(value){return Number(value.toFixed(2)).toLocaleString('de-CH',{useGrouping:false,maximumFractionDigits:2}).replace('.',',')}
+function classify(r,g,b){
+ if(Math.max(r,g,b)<30)return "Neutral";
+ if(100*r>125*Math.max(g,b))return "Rot";
+ if(100*g>115*Math.max(r,b))return "Grün";
+ if(100*b>120*r && 100*b>110*g)return "Blau";
+ if(r>=30 && g>=25 && 100*r<=125*g && 100*g<=115*r && 100*b<55*Math.min(r,g))return "Gelb";
+ return "Neutral";
+}
 function analyze(){
+ const rgb=["redValue","greenValue","blueValue"].map(readNumber);
+ const result=get("detected");
+ const invalid=rgb.some(x=>x!==null && !(x>=0 && x<=100));
+ result.className=invalid?"warn":"";
+ result.textContent=invalid?"Werte von 0 bis 100 eingeben.":rgb.includes(null)?"":"Erkannte Farbe · "+classify(...rgb);
  let deviations=[];
  for(let i=1;i<=3;i++){
    const x=readNumber('angle'+i),o=get('result'+i);

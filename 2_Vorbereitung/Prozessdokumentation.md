@@ -54,7 +54,7 @@ Die Modellwerte erlauben einen Vergleich der Versionen. Auf den Seiten 4–6 ist
 
 **Warum**   Eine gespeicherte Musikprobe darf kein Schild ersetzen. Ein Abbruch muss auch beim Drehen oder Musizieren möglich sein.
 
-**Ergebnis**   Alle 92 PC-Testgruppen und 18 weiteren Fälle im Radmodell bestanden. Der Abbruch beendet den Ton und veranlasst das Bremsen beider Motoren.
+**Ergebnis**   Alle 100 PC-Testgruppen und 18 weiteren Fälle im Radmodell bestanden. Der Abbruch beendet den Ton und veranlasst das Bremsen beider Motoren.
 
 ## Sicherheit nach der Codeprüfung
 
@@ -95,7 +95,7 @@ Abschnitt B.4 nennt als Ziel eine regelkonforme Fahrt durch einen markierten Kur
 
 ## Sicherheit an Kanten
 
-Nach Grün muss Gelb über 4 mm sichtbar bleiben. Rot bremst sofort. Erst 25 mm neutraler Boden geben dasselbe Schild erneut frei. Dauert eine RGB-Abfrage während der Fahrt mindestens 15 ms, hält der EV3 vorsorglich an. Unten bis zum Stillstand halten.
+Nach Grün braucht Gelb 4 mm. Bei Rot bremst der EV3 sofort. Bleibt Rot im Stand unklar, endet die Fahrt ohne Finale. Nach 25 mm neutralem Boden gilt dasselbe Schild erneut. Ab 15 ms Messdauer hält der EV3 in Fahrt an. Unten bis zum Stillstand halten.
 
 ## Die Musikprobe
 
@@ -134,7 +134,7 @@ Die angezeigten Werte am realen Sensor ablesen. Die Beispiele aus der Simulation
 
 ## RGB-Werte aufnehmen
 
-Bei «BEREIT 5.1 A4» jede Karte unter S3 legen und rechts drücken. Mittelwert und Namen ablesen. «10/10 gleich» bedeutet, dass alle Proben zur Einstufung des Mittels passen. Namen mit der Karte vergleichen. Rechts misst erneut. Mitte führt zum Startmenü.
+Bei «BEREIT 5.2 A4» jede Karte unter S3 legen und rechts drücken. Namen und Trefferzahl prüfen. «Max» ist die längste Messdauer. Bei «Langsam» ab 15 ms S3 prüfen und erneut messen. Mitte führt zurück.
 
 Licht A _____________________________     Licht B _____________________________
 

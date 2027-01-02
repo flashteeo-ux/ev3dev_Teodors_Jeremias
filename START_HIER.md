@@ -1,16 +1,16 @@
-# Farbpartitur 5.1 – Der musikalische Verkehrszeichen-Assistent
+# Farbpartitur 5.2 – Der musikalische Verkehrszeichen-Assistent
 
 Teodors Babins und Jeremias Bienz · Mathematik 1.4 · B.4 · Projektidee 2
 
 ## Welche Datei gehört auf Moodle?
 
-Laut «EV3 Projektablauf und Bewertung» ist in Doppellektion 4 die endgültige [main.py](1_Moodle/main.py) abzugeben. Nur sie zählt für die 50 Punkte. Bei der Verteidigung in Doppellektion 5 oder 6 dieselbe Datei verwenden. Auf dem Display steht BEREIT 5.1 A4. Die Dokumentation aus der älteren Kursbeschreibung liegt als Zusatzmaterial in 4_Druck.
+Laut «EV3 Projektablauf und Bewertung» ist in Doppellektion 4 die endgültige [main.py](1_Moodle/main.py) abzugeben. Nur sie zählt für die 50 Punkte. Bei der Verteidigung in Doppellektion 5 oder 6 dieselbe Datei verwenden. Auf dem Display steht BEREIT 5.2 A4. Die Dokumentation aus der älteren Kursbeschreibung liegt als Zusatzmaterial in 4_Druck.
 
 ## Was verlangt das Word-Dokument?
 
 «Mathematik 1.4» nennt unter B.4 als Ziel «Das Fahrzeug bewegt sich regelkonform durch einen markierten Kurs.» Rot, Grün und Blau stehen unter «Beispiele». Die Umsetzung übernimmt alle drei Beispiele. Gelb, die Geschwindigkeit, der genaue Winkel, das Blattformat und die Musik sind eigene Entscheidungen. Die in der Bewertung erwähnten kurzen und langen Tastendrücke sind ein Beispiel für Testfälle.
 
-| Schild | Regel in Version 5.1 | Letzter Ton |
+| Schild | Regel in Version 5.2 | Letzter Ton |
 |---|---|---|
 | Grün | Nach dem Motiv mit 160 mm/s weiter | 1047 Hz |
 | Gelb | Auf 100 mm/s reduzieren | 659 Hz |
@@ -19,7 +19,13 @@ Laut «EV3 Projektablauf und Bewertung» ist in Doppellektion 4 die endgültige 
 
 Die volle Rechtsdrehung führt auf die gerade Strecke zurück. Abweichungen durch Schlupf am Boden prüfen. Ein langes Blatt zählt als ein Schild. Nach einem anderen bestätigten Schild oder 25 mm neutralem Boden kann die Farbe erneut reagieren. Die erste Begegnung mit jeder Farbe legt ihre Position im Finale fest.
 
-## Was sich mit Version 5.1 ändert
+## Neu in Version 5.2
+
+- Rechts zeigt unter der Trefferzahl die längste von zehn S3-Abfragen. «Max 7 ms» wäre unauffällig. Bei «Langsam» ab 15 ms erneut messen, Anschluss und Pybricks prüfen. Die Messung im Stand ist ein Hinweis. Unter Last kann die Zeit abweichen.
+- Bei «Rot unklar» endet der Lauf ohne Drehung oder Finale. Die Räder bleiben gebremst. Beleuchtung, Blattkante und Sensorhöhe prüfen. Ein einzelner Rotwert während der Fahrt ohne Rot im Stand genügt weiterhin nicht für einen Endstopp.
+- Mehr als 8 mm Rücklauf gegenüber dem weitesten Punkt führen zum Abbruch. Für den Start Mitte allein drücken.
+
+## Weitere Schutzfunktionen
 
 - Beim Einschalten alle Tasten loslassen. Erst der nächste Druck auf Mitte startet die Fahrt. Unten bis zum Stillstand halten. Während der Fahrt beendet eine RGB-Abfrage ab 15 ms den Lauf mit «S3 zu langsam». Sehr kurze Tastendrücke können zwischen zwei Abfragen unbemerkt bleiben. Die Grenze mit eurem EV3 prüfen.
 - Zwei Rotwerte hintereinander im Stand haben Vorrang, auch beim Bremsen auf ein anderes Schild. Nach Grün muss Gelb über 4 mm bestätigt werden. Ein längerer Mischbereich kann weiterhin wie eine echte Farbe wirken. Unter zwei Lichtbedingungen prüfen.
@@ -44,6 +50,6 @@ Die volle Rechtsdrehung führt auf die gerade Strecke zurück. Abweichungen durc
 
 ## Vorbereitung und Nachweise
 
-Die [Codeerklärung](4_Druck/Codeerklaerung.pdf) zeigt ab Seite 6 die Entscheidungsstelle und Prüfungsfragen. Die [Sprechvorlage](4_Druck/Projektplan_und_Pruefung.pdf) passt zur [PowerPoint](5_Praesentation/EV3_Farbpartitur.pptx). In der Bildschirmpräsentation die Bilder auf Folie 3, 6 und 7 anklicken. Alle Filme liegen zusätzlich als MP4 vor und zeigen PC-Simulationen. Die [Farbprobe](5_Praesentation/Farbprobe.html) nach dem Entpacken im Browser öffnen. Sie enthält 256 Kursvarianten und eine Rechenhilfe für echte Messwerte.
+Die [Codeerklärung](4_Druck/Codeerklaerung.pdf) zeigt ab Seite 6 die Entscheidungsstelle und Prüfungsfragen. Die [Sprechvorlage](4_Druck/Projektplan_und_Pruefung.pdf) passt zur [PowerPoint](5_Praesentation/EV3_Farbpartitur.pptx). In der Bildschirmpräsentation die Bilder auf Folie 3, 6 und 7 anklicken. Alle Filme liegen zusätzlich als MP4 vor und zeigen PC-Simulationen. Die [Farbprobe](5_Praesentation/Farbprobe.html) nach dem Entpacken im Browser öffnen. Sie enthält 256 Kursvarianten, eine RGB-Prüfung und eine Rechenhilfe für echte Messwerte.
 
 PC-Prüfung im Ordner EV3 mit Python 3 über `python -B 3_Tests/test_ev3.py`. Der Vergleich nutzt eine historische Fassung als Textdatei. Die [18 zusätzlichen Fälle](3_Tests/MicroPython/README.md) laufen separat. Die Ergebnisse ersetzen den Praxistest am EV3 nicht. KI-Unterstützung ist im Dateikopf und der Prozessdokumentation ausgewiesen.

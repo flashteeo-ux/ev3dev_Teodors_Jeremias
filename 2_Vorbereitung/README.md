@@ -6,7 +6,7 @@ Teodors Babins und Jeremias Bienz
 
 **Strecke**   Vier matte A4-Blätter quer ohne Überlappung aneinanderlegen. Von unten fixieren. Für die Fahrt 2 m ebenen Boden freihalten, auch seitlich Platz zum Drehen lassen. Keine Tischkante. S3 startet mittig 2 cm vor Grün.
 
-**Start**   main.py mit Pybricks EV3 MicroPython ausführen. Bei «BEREIT 5.1 A4» rechts jedes Blatt und den Boden testen. Mitte führt zum Menü zurück. Sensor wieder am Start ausrichten. Tasten loslassen und mit Mitte starten.
+**Start**   main.py mit Pybricks EV3 MicroPython ausführen. Bei «BEREIT 5.2 A4» rechts jedes Blatt und den Boden testen. Mitte führt zum Menü zurück. Sensor wieder am Start ausrichten. Tasten loslassen und mit Mitte starten.
 
 | Zeichen | Fahrregel nach dem Farbsignal | Motiv in Hz |
 |---|---|---|

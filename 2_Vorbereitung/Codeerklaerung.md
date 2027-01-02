@@ -6,7 +6,7 @@ Der Roboter fährt rückwärts, bremst bei jeder neuen Farbe und spielt ihr Moti
 
 Die letzte Zeile ruft main() auf. Die Funktion verbindet den linken Motor mit Port B, den rechten mit C und den Farbsensor mit S3. DriveBase steuert beide Räder gemeinsam. Drei Aufrufe bestimmen danach den Ablauf.
 
-main.py    /    Zeilen 663–668
+main.py    /    Zeilen 684–689
 
 ```python
 step = "Start"
@@ -25,9 +25,9 @@ play_finale(colors, course_ms, angle, repeated, planned, Phase())
 
 ## So bedient ihr den EV3
 
-| Taste | Reaktion bei «BEREIT 5.1 A4» |
+| Taste | Reaktion bei «BEREIT 5.2 A4» |
 |---|---|
-| Rechts | S3 misst das Blatt zehnmal. Vergleicht Farbname und Trefferzahl. |
+| Rechts | S3 misst das Blatt zehnmal. Namen, Trefferzahl und Dauer prüfen. |
 | Links | Pro Tastendruck ein Blatt für die Musikprobe einlesen. Rot kommt zuletzt. |
 | Mitte | Der Countdown beginnt. Im Sensortest führt Mitte erst zum Menü zurück. |
 | Unten | Die untere Taste bricht die Fahrt auch während eines Tons ab. |
@@ -42,9 +42,9 @@ Der Farbsensor liefert drei Zahlen für Rot, Grün und Blau. Der Code vergleicht
 
 ## Messwerte zuerst prüfen
 
-read_rgb prüft in den Zeilen 177–186 alle drei Werte. Ausserhalb des Bereichs 0 bis 100 bricht die Fahrt mit «S3 pruefen» ab. Liegen alle gültigen Kanäle unter 30, liefert detect_color_by_rgb den Wert None. Das bedeutet, dass keine Zielfarbe erkannt wurde.
+read_rgb prüft in den Zeilen 178–187 alle drei Werte. Ausserhalb des Bereichs 0 bis 100 bricht die Fahrt mit «S3 pruefen» ab. Liegen alle gültigen Kanäle unter 30, liefert detect_color_by_rgb den Wert None. Das bedeutet, dass keine Zielfarbe erkannt wurde.
 
-main.py    /    Zeilen 196–201
+main.py    /    Zeilen 197–202
 
 ```python
 if 100 * red > 125 * max(green, blue):
@@ -66,7 +66,7 @@ if 100 * blue > 120 * red and 100 * blue > 110 * green:
 
 Die Grünregel verlangt ausdrücklich mehr als 115 % des stärkeren anderen Kanals. Bei Gelb darf Grün höchstens 115 % von Rot erreichen. Darum kann derselbe Messwert nie beide Bedingungen erfüllen.
 
-main.py    /    Zeilen 204–208
+main.py    /    Zeilen 205–209
 
 ```python
 if (red >= MIN_COLOR_VALUE and green >= 25
@@ -78,13 +78,13 @@ if (red >= MIN_COLOR_VALUE and green >= 25
 
 ## Was bedeutet «10/10 gleich»?
 
-Beim Test mit der rechten Taste ordnet das Programm den Mittelwert einer Farbe zu. Danach zählt es, wie viele Einzelmessungen dieselbe Einstufung erhielten. Auch zehn gleiche Messungen können falsch sein. Vergleicht den Namen mit dem Blatt und testet beide Lichtverhältnisse.
+Beim Test mit der rechten Taste ordnet das Programm den Mittelwert einer Farbe zu. Danach zählt es, wie viele Einzelmessungen dieselbe Einstufung erhielten. Auch zehn gleiche Messungen können falsch sein. Vergleicht den Namen mit dem Blatt. «Max» zeigt den längsten Zugriff. Ab 15 ms erscheint «Langsam». Vor der Fahrt erneut testen.
 
 # Wann darf der erste Ton erklingen?
 
 Rot löst sofort die Bremse aus. Gelb nach Grün braucht 4 mm Bestätigung. Erst nach der Prüfung von Rädern und Farbe darf der EV3 den Treffer speichern.
 
-main.py    /    Zeilen 554–562
+main.py    /    Zeilen 575–583
 
 ```python
 if color is not None:
@@ -102,7 +102,7 @@ if color is not None:
 
 **Bremsen**   brake beendet den Fahrbefehl und bremst beide Motoren einzeln. wait_for_standstill liest danach die Drehzahl und, bei gemeldetem Stillstand, beide Winkel.
 
-main.py    /    Zeilen 296–303
+main.py    /    Zeilen 306–313
 
 ```python
 still = left_motor.speed() == 0 and right_motor.speed() == 0
@@ -119,7 +119,7 @@ phase.pause(POLL_MS)
 
 ## Was passiert an einer Papierkante?
 
-confirm_color prüft die erste Vermutung im Stand mit bis zu drei weiteren Messungen. Zwei passende Werte müssen direkt aufeinanderfolgen. Zwei Rotwerte haben auch dann Vorrang, wenn zuerst Blau erkannt wurde.
+confirm_color prüft die erste Vermutung im Stand mit bis zu drei weiteren Messungen. Zwei passende Werte müssen direkt aufeinanderfolgen. Rot hat Vorrang. Bei unbestätigtem Rot im Stand endet der Lauf mit «Rot unklar».
 
 | Nach dem ersten Rotverdacht | Reaktion bei der Bestätigung |
 |---|---|
@@ -132,7 +132,7 @@ Der Stoppbefehl kommt vor der Musik. Wie weit der Roboter mechanisch ausrollt, l
 
 Die Klasse Phase verwaltet eine Uhr und prüft die untere Taste. Erkennt sie einen Abbruch, beendet die Ausnahme StopRun auch eine verschachtelte Folge von Funktionsaufrufen.
 
-main.py    /    Zeilen 71–76
+main.py    /    Zeilen 72–77
 
 ```python
 def check(self):
@@ -155,7 +155,7 @@ phase.pause teilt Wartezeiten in Schritte von höchstens 10 ms. Bleiben beim Kur
 
 ## Wozu dient finally?
 
-main.py    /    Zeilen 228–236
+main.py    /    Zeilen 238–246
 
 ```python
 def play_tone(frequency, duration, phase):
@@ -171,7 +171,7 @@ def play_tone(frequency, duration, phase):
 
 Mit der Dauer −1 startet der Ton und das Programm kann sofort weiterarbeiten. Die Pause übernimmt die Zeitmessung. Der finally-Block schaltet den Ton bei normalem Ende und bei einem Abbruch aus.
 
-main.py    /    Zeilen 599–604
+main.py    /    Zeilen 620–625
 
 ```python
 phase = Phase(COURSE_TIMEOUT, "Kurs: Zeitlimit")
@@ -188,7 +188,7 @@ Bei einem Fehler oder Abbruch bremst finally beide Räder, bevor main den Grund 
 
 Bei Blau beginnt die Drehung relativ zur aktuellen Richtung. Das Programm berechnet laufend, wie viele Grad bis zum Ziel fehlen.
 
-main.py    /    Zeilen 516–526
+main.py    /    Zeilen 537–547
 
 ```python
 phase.check()
@@ -212,7 +212,7 @@ phase.pause(POLL_MS)
 
 ## Wie entsteht das Finale?
 
-main.py    /    Zeilen 359–364
+main.py    /    Zeilen 375–380
 
 ```python
 initials, notes = [], []
@@ -238,7 +238,7 @@ Nur Rot, Grün und Orange stehen als Statuslicht zur Verfügung. Gelb und Blau u
 
 In follow_signs steht die wichtigste Entscheidung der Fahrt. Zu diesem Zeitpunkt hat der EV3 schon gebremst, die Farbe bestätigt und ihr Motiv gespielt.
 
-main.py    /    Zeilen 575–583
+main.py    /    Zeilen 596–604
 
 ```python
 if color == Color.RED:
@@ -285,20 +285,20 @@ Diese Ergebnisse stammen aus dem idealen PC-Modell. Die Kurszeit beginnt nach de
 
 ## Was passiert ohne Rot?
 
-Grün, Gelb und Blau lösen weiterhin ihre Regeln aus. Bei einer Wegschätzung von 1050 mm endet der Kurs nach 14,145 s im Modell. Ohne bestätigtes Rot bleibt das Finale aus. CourseGuard vergleicht Weg und Radwinkel. Bei mehr als 12 mm Widerspruch bricht der EV3 ab.
+Grün, Gelb und Blau lösen weiterhin ihre Regeln aus. Bei einer Wegschätzung von 1050 mm endet der Kurs nach 14,145 s im Modell. Ohne bestätigtes Rot bleibt das Finale aus. CourseGuard vergleicht Weg und Radwinkel. Bei mehr als 12 mm Widerspruch oder über 8 mm Rücklauf bricht der EV3 ab.
 
 ## Was können wir im Code zeigen?
 
-**Kreativität · 15 Punkte**   Zeigt score und rehearse ab Zeile 357. Tauscht Grün und Blau. Der erste Ton wechselt von 1047 auf 262 Hz. Die gespeicherte Probe beeinflusst die Verkehrsregeln nicht.
+**Kreativität · 15 Punkte**   Zeigt score und rehearse ab Zeile 373. Tauscht Grün und Blau. Der erste Ton wechselt von 1047 auf 262 Hz. Die gespeicherte Probe beeinflusst die Verkehrsregeln nicht.
 
-**Kernfunktion und Stopp · 15 Punkte**   Zeigt ab Zeile 555 den Bremsbefehl und ab Zeile 575 die Regeln. Die untere Taste löst in Phase.check einen Abbruch aus. Zeile 603 sichert das Bremsen ab.
+**Kernfunktion und Stopp · 15 Punkte**   Zeigt ab Zeile 576 den Bremsbefehl und ab Zeile 596 die Regeln. Die untere Taste löst in Phase.check einen Abbruch aus. Zeile 624 sichert das Bremsen ab.
 
 **Zwei Testfälle · 10 Punkte**   Vergleicht die beiden Fahrten oben. Begründet, warum das blaue Blatt hinter Rot im zweiten Test keinen Einfluss hat.
 
-**Verständlichkeit · 10 Punkte**   Beginnt in main ab Zeile 652. Erklärt den Unterschied zwischen der letzten erkannten Farbe signs.last und der Liste colors.
+**Verständlichkeit · 10 Punkte**   Beginnt in main ab Zeile 673. Erklärt den Unterschied zwischen der letzten erkannten Farbe signs.last und der Liste colors.
 
 ## Was habt ihr selbst verbessert?
 
 Nennt je eine echte Beobachtung, eine Änderung und das Resultat der Kontrollfahrt. Prüft besonders die Ausrichtung nach Blau und den Bremsweg auf Rot. Die Seiten 4–6 der Prozessdokumentation enthalten die Messfelder.
 
-Grundlage sind main.py 5.1 A4 und die Protokolle in 3_Tests. Diese Erklärung entstand mit KI-Unterstützung.
+Grundlage sind main.py 5.2 A4 und die Protokolle in 3_Tests. Diese Erklärung entstand mit KI-Unterstützung.

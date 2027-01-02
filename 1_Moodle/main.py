@@ -11,7 +11,7 @@
 # Optional: vier Blaetter mit Links einlesen, Rot zuletzt. Nach der Fahrt
 # vergleicht play_finale die erkannte mit der vorher gehoerten Reihenfolge.
 # KI: Copilot fuer die Erstfassung, ChatGPT/Codex fuer Erweiterungen, Korrekturen und PC-Tests.
-# Version: 5.1 A4. Das Display zeigt beim Start BEREIT 5.1 A4.
+# Version: 5.2 A4. Das Display zeigt beim Start BEREIT 5.2 A4.
 # Aufbau: main initialisiert die Hardware und startet run_course.
 # follow_signs setzt Regeln um. turn_once dreht bei Blau. Phase prueft Zeit und Abbruch.
 # Bibliothek: Pybricks EV3 MicroPython. Schwellenwerte am Roboter pruefen.
@@ -35,6 +35,7 @@ TARGET_TURN_ANGLE = 360
 INFINITY = float("inf")
 POLL_MS = 10
 MAX_RGB_MS = 15  # bei laengerer Abfrageluecke waehrend der Fahrt anhalten
+MAX_BACKTRACK_MM = 8  # Ruecklauf auch ueber mehrere Bremsungen begrenzen
 MAX_ODOMETRY_GAP = 12  # mm zwischen Fahrbasis und mittlerem Radweg
 REARM_MM = 25  # zwei Druckraender zu je 10 mm bleiben ein Schild
 YELLOW_EDGE_MM = 4  # Mischfarbe zwischen Gruen und Rot ausfiltern
@@ -213,15 +214,24 @@ def confirm_color(sensor, candidate, phase):
     # Der erste Treffer hat bereits die Bremse ausgeloest. Im Stand
     # muessen zwei aufeinanderfolgende Messungen dazu passen.
     previous = None
+    red_at_rest = False
     for _ in range(3):
         phase.pause(POLL_MS)
         rgb = read_rgb(sensor)
         phase.check()
         current = detect_color_by_rgb(rgb)
         # Beim Bremsen kann S3 bereits Rot erreichen. Rot hat dann Vorrang.
-        if current == previous and current in (candidate, Color.RED):
+        if current == Color.RED:
+            red_at_rest = True
+            if previous == Color.RED:
+                return Color.RED, rgb
+        elif not red_at_rest and current == previous and current == candidate:
             return current, rgb
         previous = current
+    # Ein isolierter Fehlwert in Fahrt ist tolerierbar. Bei Rot im Stand
+    # darf ein widerspruechliches Ergebnis keine Fahrt oder Drehung freigeben.
+    if red_at_rest:
+        raise StopRun("Rot unklar")
     return None, None
 
 
@@ -307,26 +317,32 @@ def sample_sheet(sensor, phase, title="S3 TEST"):
     """Zehn Messungen mit derselben Farbregel wie bei der Fahrt."""
     display(title, "Blatt stillhalten", Color.ORANGE, phase)
     samples = []
+    slowest = 0
     for _ in range(10):
         phase.pause(50)
-        samples.append(read_rgb(sensor))
+        before = phase.check()
+        rgb = read_rgb(sensor)
+        slowest = max(slowest, phase.check() - before)
+        samples.append(rgb)
     average = tuple(sum(values) / len(samples) for values in zip(*samples))
     color = detect_color_by_rgb(average)
     hits = sum(1 for rgb in samples if detect_color_by_rgb(rgb) == color)
-    return color, rounded_rgb(average), hits
+    return color, rounded_rgb(average), hits, slowest
 
 
 def test_sheet(sensor):
     phase = Phase()
-    color, average, hits = sample_sheet(sensor, phase)
+    color, average, hits, slowest = sample_sheet(sensor, phase)
     name = "NEUTRAL" if color is None else color_signal(color)[0]
     # Gruen bedeutet nur eine einheitliche Einstufung. Den Farbnamen selbst vergleichen.
-    led = Color.GREEN if hits == 10 else Color.ORANGE
+    too_slow = slowest >= MAX_RGB_MS
+    led = Color.GREEN if hits == 10 and not too_slow else Color.ORANGE
     display("S3 " + name, str(average), led, phase)
     print_line(str(hits) + "/10 gleich", phase)
+    label = "Langsam " if too_slow else "Max "
+    print_line(label + str(slowest) + " ms", phase)
     print_line("Rechts: neu", phase)
     print_line("Mitte: zurueck", phase)
-    print_line("Unten: Ende", phase)
 
 
 def menu_button():
@@ -338,7 +354,7 @@ def menu_button():
             return Button.RIGHT
         if Button.LEFT in buttons:
             return Button.LEFT
-        if Button.CENTER in buttons:
+        if Button.CENTER in buttons and len(buttons) == 1:
             return Button.CENTER
         wait(POLL_MS)
 
@@ -369,7 +385,7 @@ def rehearse(sensor):
     phase = Phase()
     planned = []
     while True:
-        color, _, hits = sample_sheet(sensor, phase, "MUSIKPROBE S3")
+        color, _, hits, _ = sample_sheet(sensor, phase, "MUSIKPROBE S3")
         if color is None or hits != 10:
             message = "Blatt pruefen"
         elif color in planned:
@@ -406,7 +422,7 @@ def wait_for_start(sensor):
     planned = []
     wait_for_release()  # Starttaste des EV3-Launchers nicht als Fahrbefehl lesen
     while True:
-        display("BEREIT 5.1 A4", "Mitte: Start", Color.ORANGE)
+        display("BEREIT 5.2 A4", "Mitte: Start", Color.ORANGE)
         ev3.screen.print("Rechts: S3-Test")
         ev3.screen.print("Links: Probe")
         ev3.screen.print("Unten: Abbruch")
@@ -445,6 +461,7 @@ class CourseGuard:
         self.robot, self.left, self.right = robot, left, right
         self.origin = self.distance()
         self.initial_sum = read_angle(left) + read_angle(right)
+        self.peak_distance = 0
         self.mark = 0
         self.active_ms = 0
         self.last_time = None
@@ -464,6 +481,10 @@ class CourseGuard:
             raise StopRun("Weg pruefen")
         if max(abs(distance), abs(wheels)) >= MAX_DISTANCE:
             raise StopRun("Weglimit ohne Rot")
+        # Auch kurze Fahrten zwischen verworfenen Treffern zusammen betrachten.
+        self.peak_distance = max(self.peak_distance, distance)
+        if self.peak_distance - distance > MAX_BACKTRACK_MM:
+            raise StopRun("Richtung pruefen")
         return distance
 
     def progress(self, now, distance):

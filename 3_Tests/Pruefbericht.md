@@ -1,10 +1,22 @@
-# Prüfbericht zur Farbpartitur 5.1
+# Prüfbericht zur Farbpartitur 5.2
 
 ## Was geprüft wurde
 
 Referenz ist Version 5.0 aus Commit 0afccb6. Die folgenden Werte stammen aus gezielten PC-Simulationen. Das Blatt «EV3 Projektablauf und Bewertung» nennt für die vierte Doppellektion die endgültige Python-Datei und für die Verteidigung dieselbe Version. Das ältere Dokument «Mathematik 1.4» führt in B.4 Rot, Grün und Blau als Beispiele auf. Der Code setzt alle drei um. Anhang C und D sind durch Kopfkommentar, Zusatzdokumentation, Messblätter und den 4 Minuten 20 Sekunden langen Vortragsplan berücksichtigt. Eigene Hardwaremessungen und persönliche Beiträge bleiben Sache des Teams.
 
-## Vorher und nachher
+## Änderungen seit Version 5.1
+
+| Prüfung | Erwartetes Verhalten in 5.2 |
+|---|---|
+| Blau, dann im Stand Rot, Blau, Blau | «Rot unklar». Keine Drehung, keine Weiterfahrt, kein Finale. |
+| Erster Treffer und drei Standmessungen | Alle 500 Kombinationen aus vier Startfarben und je fünf Messklassen geprüft. Die erste gültige Bestätigung beendet die Messreihe. |
+| Kurze Fahrversuche in falscher Richtung | Über 8 mm Rücklauf vom weitesten Punkt führen auch nach mehreren Zwischenstopps zum Abbruch. |
+| S3-Abfragen mit 14, 15 und 16 ms in Fahrt | 14 ms erlauben die Fahrt. Ab 15 ms hält der Roboter an. Rechts zeigt im Stand den längsten Zugriff aus zehn Messungen. |
+| Mitte und Oben gemeinsam | Kein Start. Mitte allein startet den Countdown. |
+
+Der Test mit zwei einzelnen Rotwerten verlangte in 5.1 eine Weiterfahrt bis zum Weglimit. In 5.2 verlangt er bei erneutem, unbestätigtem Rot im Stand den Sicherheitsstopp. Der Test für einen einzelnen Ausreisser in Fahrt bleibt bestehen. Die Schwellen 8 mm und 15 ms sind interne Projektwerte und am Fahrzeug zu prüfen.
+
+## Rückblick auf die vorherige Überarbeitung
 
 | Testbedingung | Version 5.0 | Version 5.1 |
 |---|---|---|
@@ -30,7 +42,7 @@ Die sicherheitsrelevanten Prüfungen stehen in [main.py](../1_Moodle/main.py) in
 
 ## Testnachweise
 
-[92 PC-Testgruppen](PC-Ergebnisse.txt) umfassen unter anderem alle 256 randlosen Viererfolgen, 324 Modellfahrten mit Mischkanten und 15 neue Testgruppen. Bei den Mischkanten gelten intern −6 bis +20 mm für die Position der Sensormitte relativ zur roten Kante und weniger als 20 Sekunden für die Kurszeit. Beobachtet wurden −1,53 bis +16,04 mm und höchstens 15,892 Sekunden. Der Sensor kann durch seinen Messfleck Rot bereits vor der Kante erfassen.
+[100 PC-Testgruppen](PC-Ergebnisse.txt) umfassen unter anderem alle 256 randlosen Viererfolgen, 324 Modellfahrten mit Mischkanten und acht zusätzliche Testgruppen seit 5.1. Bei den Mischkanten gelten intern −6 bis +20 mm für die Position der Sensormitte relativ zur roten Kante und weniger als 20 Sekunden für die Kurszeit. Beobachtet wurden −1,53 bis +16,04 mm und höchstens 15,892 Sekunden. Der Sensor kann durch seinen Messfleck Rot bereits vor der Kante erfassen.
 
 Der Haupttest kontrolliert nun die Anschlüsse, die Radmasse, die Feldmotive, die erste tatsächliche Note und das Finale. Das [zweite Modell](MicroPython/README.md) berücksichtigt die seitliche Position von S3, misst simuliertes Ausrollen über mehrere Zeitschritte und prüft Fahrbefehle während Tönen. Die 18 Fälle liefen mit CPython und MicroPython unter Linux. Der Test verweigert die Ausführung bei deaktivierten Assertions.
 
